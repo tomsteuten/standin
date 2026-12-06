@@ -1,0 +1,75 @@
+:root {
+  --ink: #2f2b28;
+  --paper: #fbf6ea;
+  --cream: #efe3c8;
+  --teal: #2f8f8a;
+  --teal-dark: #1f6b67;
+  --terracotta: #c86f4a;
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.28);
+  --radius: 14px;
+  --font: 'Georgia', 'Times New Roman', serif;
+  --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--ink); }
+body { font: 17px/1.5 var(--ui); -webkit-tap-highlight-color: transparent; }
+canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+[hidden] { display: none !important; }
+
+button { font: inherit; cursor: pointer; border-radius: 999px; border: 2px solid transparent; min-height: 44px; padding: 0.55em 1.3em; }
+button:focus-visible, input:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+button.primary { background: var(--teal); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--teal-dark); }
+button.primary:disabled { background: #8a9e9c; cursor: progress; }
+button.quiet { background: transparent; color: var(--ink); border-color: rgb(47 43 40 / 0.35); }
+
+/* ---------------------------------------------------------------- opening card */
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 30%, #6d6255, #2f2b28 75%); overflow-y: auto; }
+.ticket { background: var(--paper); max-width: 34rem; width: 100%; padding: 28px 26px 24px; border-radius: 6px; box-shadow: var(--shadow); border-top: 10px solid var(--teal); font-family: var(--font); }
+.kicker { margin: 0; font: 600 0.78rem/1.3 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal-dark); }
+.ticket h1 { margin: 0.25em 0 0; font-size: 2.6rem; line-height: 1.1; font-weight: 400; }
+.account { margin: 0.2em 0 1em; font: 600 0.9rem var(--ui); letter-spacing: 0.08em; color: var(--terracotta); }
+#op-lines p { margin: 0 0 0.8em; font-size: 1.08rem; }
+#op-lines p:last-child { font-style: italic; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 1.2em; }
+
+/* ---------------------------------------------------------------- HUD */
+#crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgb(255 255 255 / 0.7); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); pointer-events: none; transition: transform 0.15s; }
+#crosshair.on { transform: scale(2.2); background: #fff; }
+.pill { position: fixed; left: 50%; top: calc(50% + 64px); transform: translateX(-50%); background: rgb(251 246 234 / 0.94); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+.caption { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; max-width: min(92vw, 36rem); padding: 0.6em 1.1em; background: rgb(20 18 16 / 0.82); color: #fff; border-radius: 8px; font-size: 1.05rem; text-align: center; }
+.toast { position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 70px)); transform: translateX(-50%); margin: 0; width: max-content; max-width: min(92vw, 36rem); padding: 0.5em 1em; background: rgb(251 246 234 / 0.92); border-radius: 8px; font-size: 0.95rem; text-align: center; box-shadow: var(--shadow); pointer-events: none; }
+.toast.top { top: max(64px, env(safe-area-inset-top)); bottom: auto; }
+.corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.icon { width: 46px; height: 46px; padding: 0; background: rgb(251 246 234 / 0.88); font-size: 1.25rem; line-height: 1; }
+.panel { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); background: var(--paper); padding: 14px 16px; border-radius: var(--radius); box-shadow: var(--shadow); }
+.panel label { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.panel input { width: 22px; height: 22px; accent-color: var(--teal); }
+.panel.end { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(92vw, 26rem); padding: 22px; font-family: var(--font); }
+.panel.end h2 { margin: 0 0 0.3em; font-weight: 400; }
+
+#stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.55); background: rgb(255 255 255 / 0.12); pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+#stick.on { opacity: 1; }
+#stick .knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: rgb(255 255 255 / 0.75); transform: translate(-50%, -50%); }
+
+/* ---------------------------------------------------------------- inspect */
+dialog { border: 0; padding: 22px 22px 18px; border-radius: var(--radius); background: var(--paper); color: var(--ink); width: min(92vw, 30rem); max-height: 92vh; overflow-y: auto; box-shadow: var(--shadow); font-family: var(--font); }
+dialog::backdrop { background: rgb(20 18 16 / 0.55); }
+dialog h2 { margin: 0 0 0.5em; font-weight: 400; font-size: 1.4rem; }
+dialog img { display: block; width: 100%; max-width: 300px; margin: 0 auto 0.9em; border-radius: 3px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); transform: rotate(-1.2deg); }
+dialog p { margin: 0 0 0.7em; font-size: 1.08rem; }
+dialog.card #insp-body { border-top: 8px solid var(--teal); background: #fff; padding: 14px 16px 6px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12); margin-bottom: 1em; }
+dialog.card #insp-body p:first-child { font: 600 0.78rem var(--ui); letter-spacing: 0.1em; color: var(--teal-dark); }
+dialog.card #insp-body p:last-child { font-style: italic; color: var(--teal-dark); }
+dialog .primary { display: block; margin: 0.6em auto 0; }
+
+@media (max-width: 480px) {
+  body { font-size: 16px; }
+  .ticket { padding: 22px 18px 18px; }
+  .ticket h1 { font-size: 2.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
