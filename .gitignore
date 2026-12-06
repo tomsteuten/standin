@@ -1,0 +1,9 @@
+node_modules/
+dist/
+assets/build/
+test-results/
+playwright-report/
+shots/
+*.blend1
+.DS_Store
+.env*
