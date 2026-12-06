@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2f2b28" />
+    <meta name="description" content="Stand-In: one day in the life of the you who went back inside." />
+    <title>Stand-In</title>
+  </head>
+  <body>
+    <canvas id="scene" tabindex="0" aria-label="The kitchen at No. 17. Walk with W A S D or the arrow keys; press E to look closely at things."></canvas>
+
+    <section id="opening" class="overlay" aria-labelledby="op-title">
+      <div class="ticket">
+        <p id="op-kicker" class="kicker"></p>
+        <h1 id="op-title">Stand-In</h1>
+        <p id="op-account" class="account"></p>
+        <div id="op-lines"></div>
+        <div class="actions">
+          <button id="begin" class="primary" disabled></button>
+          <button id="restart" class="quiet" hidden></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <div id="crosshair" aria-hidden="true"></div>
+      <button id="target" class="pill" hidden></button>
+      <p id="caption" class="caption" role="status" aria-live="polite" hidden></p>
+      <p id="toast" class="toast" role="status" hidden></p>
+      <div class="corner">
+        <button id="btn-sound" class="icon" aria-pressed="true"></button>
+        <button id="btn-settings" class="icon" aria-label="Settings" aria-controls="settings">&#9881;</button>
+      </div>
+      <div id="settings" class="panel" hidden>
+        <label><input type="checkbox" id="set-motion" /> <span id="set-motion-label"></span></label>
+      </div>
+      <div id="stick" aria-hidden="true"><div class="knob"></div></div>
+      <p id="rotate-hint" class="toast top" hidden>Turn your phone sideways for a wider view.</p>
+      <section id="end" class="panel end" hidden aria-labelledby="end-title">
+        <h2 id="end-title"></h2>
+        <p id="end-body"></p>
+        <div class="actions">
+          <button id="end-restart" class="primary">Start again</button>
+          <button id="end-close" class="quiet">Keep looking</button>
+        </div>
+      </section>
+    </div>
+
+    <dialog id="inspect" aria-labelledby="insp-title">
+      <h2 id="insp-title"></h2>
+      <img id="insp-img" alt="" hidden />
+      <div id="insp-body"></div>
+      <button id="insp-close" class="primary">Back</button>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
