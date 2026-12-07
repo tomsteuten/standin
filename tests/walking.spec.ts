@@ -115,7 +115,8 @@ test.describe('phone', () => {
     await H(page, (h) => { h.place(-1.2, 1.1, 0); h.step(0.05); });
     await tapFloor(page, -1.4, -0.6);
     await step(page, 0.3);
-    await touchDrag(page, [300, 400], [200, 400]);
+    // Finish the gesture before this short walk can arrive, even with software rendering.
+    await touchDrag(page, [300, 400], [200, 400], { steps: 2 });
     expect((await P(page)).onRoute).toBe(true);
     await walkUntilArrived(page);
     p = await P(page);
