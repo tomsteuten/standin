@@ -47,8 +47,6 @@ button.quiet { background: transparent; color: var(--ink); border-color: rgb(47 
 .panel { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); background: var(--paper); padding: 14px 16px; border-radius: var(--radius); box-shadow: var(--shadow); }
 .panel label { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
 .panel input { width: 22px; height: 22px; accent-color: var(--teal); }
-.panel.end { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(92vw, 26rem); padding: 22px; font-family: var(--font); }
-.panel.end h2 { margin: 0 0 0.3em; font-weight: 400; }
 
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.55); background: rgb(255 255 255 / 0.12); pointer-events: none; opacity: 0; transition: opacity 0.15s; }
 #stick.on { opacity: 1; }
@@ -73,3 +71,21 @@ dialog .primary { display: block; margin: 0.6em auto 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- phase 2: actions, talk, cards */
+.actions-inline { display: contents; }
+.actions button:not(.primary) { background: var(--cream); color: var(--ink); border-color: rgb(47 43 40 / 0.25); }
+dialog#talk { width: min(94vw, 34rem); }
+dialog#talk .who { margin: 0 0 0.2em; font: 600 0.8rem/1.3 var(--ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal-dark); }
+dialog#talk .who:empty { display: none; }
+dialog#talk .say { margin: 0 0 1em; font-size: 1.15rem; line-height: 1.5; }
+dialog#talk .say.narration { font-style: italic; color: #5a524a; }
+.choices { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+.choices button { text-align: left; border-radius: 12px; background: var(--cream); color: var(--ink); border-color: rgb(47 43 40 / 0.2); font-family: var(--font); font-size: 1.05rem; }
+.choices button:hover { border-color: var(--teal); }
+.choices button .n { display: inline-block; min-width: 1.6em; font: 600 0.85rem var(--ui); color: var(--teal-dark); }
+.card-overlay { z-index: 5; background: radial-gradient(circle at 50% 30%, rgb(60 52 44 / 0.86), rgb(30 27 24 / 0.94) 75%); }
+.card-overlay h2 { margin: 0.15em 0 0.5em; font-size: 2.2rem; line-height: 1.1; font-weight: 400; }
+#card-body p { margin: 0 0 0.7em; font-size: 1.08rem; }
+dialog .actions { justify-content: center; align-items: center; margin-top: 0.6em; }
+dialog .actions .primary { margin: 0; }

@@ -1,9 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { begin, faceThing, open, P, S, T, turn } from './helpers';
-
-// Where to stand to see each thing (three.js coordinates: x east, z south).
-const NEAR_PHOTO: [number, number] = [1.2, 0.1];
-const NEAR_CARD: [number, number] = [0.7, 0.9];
+import { begin, doorOpen, faceThing, open, P, place, S, SPOT, T, turn, use } from './helpers';
 
 test('opening card loads the kitchen and starts with no errors', async ({ page }) => {
   const errors = await open(page);
@@ -11,57 +7,60 @@ test('opening card loads the kitchen and starts with no errors', async ({ page }
   await expect(page.locator('#begin')).toHaveText('Go in');
   await begin(page);
   await expect(page.locator('#toast')).toBeVisible();
-  // The canvas actually draws something (not a blank clear colour).
-  const lit = await page.evaluate(() => {
-    const c = document.getElementById('scene') as HTMLCanvasElement;
-    const g = c.getContext('webgl2', { preserveDrawingBuffer: true }) as WebGL2RenderingContext | null;
-    return g ? g.drawingBufferWidth > 0 : true;
-  });
-  expect(lit).toBe(true);
   expect(errors).toEqual([]);
 });
 
-test('reading the card: target label, inspect, close with Escape', async ({ page, isMobile }) => {
+test('reading the card opens the hall door; Escape closes the card', async ({ page, isMobile }) => {
   await open(page);
   await begin(page);
-  await faceThing(page, ...NEAR_CARD, 'card');
+  // Before the card, the hall door says why it won't open.
+  await use(page, 'door');
+  await expect(page.locator('#inspect')).toContainText('The card on the table first');
+  await page.keyboard.press('Escape');
+  expect(await doorOpen(page, 'hall')).toBe(false);
+
+  await faceThing(page, ...SPOT.card, 'card');
   await expect.poll(() => T(page)).toBe('card');
   await expect(page.locator('#target')).toHaveText('Read the card');
   if (isMobile) await page.locator('#target').tap();
   else await page.keyboard.press('e');
-  await expect(page.locator('#inspect')).toBeVisible();
   await expect(page.locator('#inspect')).toContainText('STAND-IN SERVICES');
   await expect(page.locator('#insp-close')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#inspect')).toBeHidden();
-  expect((await S(page)).readCard).toBe(true);
+  expect((await S(page)).flags.readCard).toBe(true);
   expect((await P(page)).enabled).toBe(true);
+  await expect(page.locator('#caption')).toHaveText('The hall door swings open.');
+  expect(await doorOpen(page, 'hall')).toBe(true);
 });
 
-test('the photo changes only while it is out of sight, and the player is told when they notice', async ({ page }) => {
+test('the photo waits for the card, changes only out of sight, and is noticed in words', async ({ page }) => {
   await open(page);
   await begin(page);
-  await faceThing(page, ...NEAR_PHOTO, 'photo');
-  await expect.poll(() => T(page)).toBe('photo');
-  await page.locator('#target').click();
+  await use(page, 'photo');
   await expect(page.locator('#inspect')).toContainText('shut');
   await page.locator('#insp-close').click();
-  // Still looking at it: nothing changes.
+  // The card hasn't been read: turning away changes nothing.
+  await turn(page, Math.PI);
+  await page.waitForTimeout(2000);
+  expect((await S(page)).changed.photo).toBe(false);
+  await use(page, 'card');
+  await page.locator('#insp-close').click();
+  // Looking at it: nothing changes.
+  await faceThing(page, ...SPOT.photo, 'photo');
   await page.waitForTimeout(1800);
-  expect((await S(page)).photoChanged).toBe(false);
+  expect((await S(page)).changed.photo).toBe(false);
   // Turn away: it changes.
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).photoChanged, { timeout: 5000 }).toBe(true);
-  // Look back: the notice appears, then the end-of-prototype panel.
-  await faceThing(page, ...NEAR_PHOTO, 'photo');
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
+  // Look back: the notice.
+  await faceThing(page, ...SPOT.photo, 'photo');
   await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
-  await expect(page.locator('#end')).toBeVisible({ timeout: 10_000 });
-  await page.locator('#end-close').click();
   await page.locator('#target').click();
   await expect(page.locator('#inspect')).toContainText('The gate is open now');
 });
 
-test('walking: keyboard moves you, walls stop you', async ({ page, isMobile }) => {
+test('keyboard: walk, turn, look up and down, and reach the card without a mouse', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboard test');
   await open(page);
   await begin(page);
@@ -72,35 +71,70 @@ test('walking: keyboard moves you, walls stop you', async ({ page, isMobile }) =
   const b = await P(page);
   expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.3);
   // Walk south into the wall for a long time: you stay inside the room.
-  await page.evaluate(() => (window as unknown as { __standin: { place: (x: number, z: number, y: number) => void } }).__standin.place(0, 0, Math.PI));
+  await place(page, 0, 0, Math.PI);
   await page.keyboard.down('ArrowUp');
   await page.waitForTimeout(2500);
   await page.keyboard.up('ArrowUp');
   const c = await P(page);
   expect(c.z).toBeLessThan(1.8 - 0.2);
-  // Arrow keys turn.
   await page.keyboard.down('ArrowLeft');
   await page.waitForTimeout(400);
   await page.keyboard.up('ArrowLeft');
   expect(Math.abs((await P(page)).yaw - c.yaw)).toBeGreaterThan(0.3);
+  // The card is on the table, below eye level: F looks down until it's targeted, then E reads it.
+  await place(page, 0.7, 1.4, Math.atan2(0.85, 0.73)); // facing the card, at the default pitch
+  expect(await T(page)).toBeNull();
+  for (let i = 0; i < 30 && (await T(page)) !== 'card'; i++) {
+    await page.keyboard.down('f');
+    await page.waitForTimeout(80);
+    await page.keyboard.up('f');
+    await page.waitForTimeout(60);
+  }
+  expect(await T(page)).toBe('card');
+  expect((await P(page)).pitch).toBeLessThan(-0.3);
+  await page.keyboard.press('e');
+  await expect(page.locator('#inspect')).toContainText('STAND-IN SERVICES');
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('r');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('r');
+  expect((await P(page)).pitch).toBeGreaterThan(-0.3);
+});
+
+test('Enter on a focused button presses the button, not the thing in view', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keyboard test');
+  await open(page);
+  await begin(page);
+  await faceThing(page, ...SPOT.card, 'card');
+  await expect.poll(() => T(page)).toBe('card');
+  await page.locator('#btn-sound').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#inspect')).toBeHidden();
 });
 
 test('progress survives a reload', async ({ page }) => {
   await open(page);
   await begin(page);
-  await faceThing(page, ...NEAR_PHOTO, 'photo');
-  await page.locator('#target').click();
+  await use(page, 'card');
+  await page.locator('#insp-close').click();
+  await use(page, 'photo');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).photoChanged, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
   await page.waitForTimeout(2200); // position autosaves every 2 s
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   await expect(page.locator('#begin')).toHaveText('Carry on');
   await expect(page.locator('#restart')).toBeVisible();
-  expect((await S(page)).photoChanged).toBe(true);
+  expect((await S(page)).changed.photo).toBe(true);
+  await begin(page);
+  expect(await doorOpen(page, 'hall')).toBe(true);
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]');
   await page.locator('#restart').click();
-  expect((await S(page)).photoChanged).toBe(false);
+  expect((await S(page)).changed.photo).toBe(false);
+  expect(await doorOpen(page, 'hall')).toBe(false);
 });
 
 test('settings: sound and reduced motion are remembered', async ({ page }) => {
@@ -123,7 +157,7 @@ test('phone: tapping a thing inspects it; text is readable', async ({ page, isMo
   const size = await page.locator('#op-lines p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(size).toBeGreaterThanOrEqual(16);
   await begin(page);
-  await faceThing(page, ...NEAR_PHOTO, 'photo');
+  await faceThing(page, ...SPOT.photo, 'photo');
   const box = (await page.locator('#scene').boundingBox())!;
   await page.touchscreen.tap(box.width / 2, box.height / 2);
   await expect(page.locator('#inspect')).toBeVisible();

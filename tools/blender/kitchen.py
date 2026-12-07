@@ -72,9 +72,13 @@ add(lib.box("wall_e", X1, Y0, 0, X1 + T, Y1, H, M["wall"]))
 # West wall with a doorway to the hall (y -1.25..-0.4)
 DY0, DY1, DZ = -1.25, -0.4, 2.05
 add(lib.cut(lib.box("wall_w", X0 - T, Y0, 0, X0, Y1, H, M["wall"]), X0 - T - 0.1, DY0, -0.1, X0 + 0.1, DY1, DZ))
-# The hall door, closed for now, set back in its frame
-add(lib.box("hall_door", X0 - T + 0.02, DY0 + 0.02, 0, X0 - T + 0.06, DY1 - 0.02, DZ - 0.01, M["door"], 0.005))
-add(lib.box("door_knob", X0 - 0.08, DY1 - 0.14, 0.97, X0 - 0.02, DY1 - 0.1, 1.01, M["steel"], 0.01))
+# The hall door, set back in its frame. Not baked: it swings open (into the kitchen) once the card is read.
+# DOOR_hall's origin is its hinge, on the south jamb; the game turns it -90 degrees to open it.
+hall_door = lib.join([
+    lib.box("hall_door", X0 - T + 0.02, DY0 + 0.02, 0, X0 - T + 0.06, DY1 - 0.02, DZ - 0.01, M["door"], 0.005),
+    lib.box("door_knob", X0 - 0.08, DY1 - 0.14, 0.97, X0 - 0.02, DY1 - 0.1, 1.01, M["steel"], 0.01),
+], "DOOR_hall")
+lib.set_origin(hall_door, (X0 - T + 0.04, DY0 + 0.02, 0))
 for a0, a1 in [(DY0 - 0.06, DY0), (DY1, DY1 + 0.06)]:
     add(lib.box("door_jamb", X0 - 0.01, a0, 0, X0 + 0.02, a1, DZ, M["trim"]))
 add(lib.box("door_head", X0 - 0.01, DY0 - 0.06, DZ, X0 + 0.02, DY1 + 0.06, DZ + 0.06, M["trim"]))
@@ -88,25 +92,7 @@ for i, (a, b) in enumerate([(WX0 - 0.04, WX0), (WX1, WX1 + 0.04), ((WX0 + WX1) /
     add(lib.box(f"win_v{i}", a, Y1 + 0.03, WZ0, b, Y1 + 0.07, WZ1, M["trim"]))
 add(lib.box("win_top", WX0 - 0.04, Y1 + 0.03, WZ1 - 0.02, WX1 + 0.04, Y1 + 0.07, WZ1 + 0.04, M["trim"]))
 add(lib.box("win_mid", WX0, Y1 + 0.03, 1.62, WX1, Y1 + 0.07, 1.65, M["trim"]))
-# What you see outside: sky, the side fence, a hedge and next door's roofline.
-sky = lib.gradient_emit_mat("outside", [(0.0, "#6f8f4c"), (0.3, "#8aa75e"), (0.34, "#c9b48c"),
-                                        (0.5, "#c9b48c"), (0.52, "#a8c4dc"), (1.0, "#d7e6f1")], 2.4, "Z", -3.0, 3.0)
-outside = []
-outside.append(lib.box("outside", -6.0, Y1 + 6.0, -1.0, 6.4, Y1 + 6.1, 5.0, sky))
-fence = lib.brick_mat("fence", "#c9b48c", "#bba67e", "#8a7a5e", 0.12, 2.0, 0.004, 0.0, 0.9, axes="XZ")
-fence.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.5
-fence.node_tree.links.new(fence.node_tree.nodes["Brick Texture"].outputs["Color"],
-                          fence.node_tree.nodes["Principled BSDF"].inputs["Emission Color"])
-outside.append(lib.box("fence", -6.0, Y1 + 3.0, 0, 6.4, Y1 + 3.05, 1.8, fence))
-gum = lib.mat("gum", "#6e8a5a", 0.9, "#6e8a5a", 0.35)
-for i, (tx, tz, tr) in enumerate([(-1.8, 3.2, 1.2), (0.6, 3.6, 1.4), (2.6, 3.0, 1.0)]):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=tr, location=(tx, Y1 + 4.5, tz))
-    o = bpy.context.active_object
-    o.name = f"tree{i}"
-    o.scale = (1.0, 0.5, 0.85)
-    o.data.materials.append(gum)
-    outside.append(o)
-outside.append(lib.box("ground_out", -6.0, Y1 + T, -0.05, 6.4, Y1 + 6.0, 0.0, lib.mat("grass", "#7f9f56", 0.9, "#7f9f56", 0.4)))
+# Outside the window is the real back yard (tools/blender/house.py), drawn by the game.
 
 # ------------------------------------------------------------------ bench run (north wall)
 BX0, BX1, BY0 = X0, 1.28, Y1 - 0.6
@@ -238,36 +224,36 @@ lib.area_light("bounce", (0, 0, H - 0.05), (0, 0, -1), 3.0, 2.6, 25, "#ffe8c8")
 
 # ------------------------------------------------------------------ helpers for the game
 helpers = []
-# Collision boxes (players are 0.25 m radius; the game pads boxes)
+# Collision boxes, fitted to the walls (the back yard and hall are walkable on the other side).
 helpers += [
     lib.helper_box("COL_bench", BX0, BY0, 0, BX1 + 0.02, Y1, 1.0),
     lib.helper_box("COL_fridge", FX0, FY0, 0, FX1, FY1, FZ),
     lib.helper_box("COL_table", TXc - 0.6, TYc - 0.42, 0, TXc + 0.6, TYc + 0.42, 0.8),
     lib.helper_box("COL_chair1", TXc - 0.48, TYc - 0.83, 0, TXc - 0.02, TYc - 0.37, 0.9),
     lib.helper_box("COL_chair2", TXc + 0.07, TYc + 0.39, 0, TXc + 0.53, TYc + 0.85, 0.9),
-    lib.helper_box("COL_wall_n", X0 - 1, Y1, 0, X1 + 1, Y1 + 1, H),
-    lib.helper_box("COL_wall_s", X0 - 1, Y0 - 1, 0, X1 + 1, Y0, H),
-    lib.helper_box("COL_wall_e", X1, Y0 - 1, 0, X1 + 1, Y1 + 1, H),
-    lib.helper_box("COL_wall_w", X0 - 1, Y0 - 1, 0, X0, Y1 + 1, H),
+    lib.helper_box("COL_wall_n", X0 - T, Y1, 0, X1 + T, Y1 + T, H),
+    lib.helper_box("COL_wall_s", X0 - T, Y0 - T, 0, X1 + T, Y0, H),
+    lib.helper_box("COL_wall_e", X1, Y0 - T, 0, X1 + T, Y1 + T, H),
+    lib.helper_box("COL_wall_w1", X0 - T, Y0 - T, 0, X0, DY0, H),
+    lib.helper_box("COL_wall_w2", X0 - T, DY1, 0, X0, Y1 + T, H),
 ]
 # Things you can look at closely
 helpers += [
     lib.helper_box("INT_card", CX - 0.16, CY - 0.13, 0.7, CX + 0.2, CY + 0.13, 0.86, {"label": "Card"}),
     lib.helper_box("INT_photo", PX - 0.14, FY0 - 0.06, PZ - 0.16, PX + 0.14, FY0, PZ + 0.18, {"label": "Photo"}),
     lib.helper_box("INT_door", X0 - 0.14, DY0, 0, X0 + 0.02, DY1, DZ, {"label": "Hall door"}),
+    lib.helper_box("INT_list", FX0 + 0.04, FY0 - 0.06, 0.82, FX0 + 0.24, FY0, 1.08, {"label": "List"}),
+    lib.helper_box("INT_mug", -1.02, 1.32, 0.88, -0.82, 1.52, 1.08, {"label": "Mug"}),
+    lib.helper_box("INT_calendar", -1.44, Y0, 1.06, -0.91, Y0 + 0.08, 1.74, {"label": "Calendar"}),
+    lib.helper_box("INT_plates", BX0 + 0.05, Y1 - 0.4, 1.6, WX0 - 0.2, Y1 - 0.34, 2.2, {"label": "Cupboard"}),
 ]
 spawn_e = lib.spawn(0.9, -1.2, 25)  # by the south wall, looking towards the window and fridge
 
 # ------------------------------------------------------------------ preview or bake + export
 if PREVIEW:
-    for o in outside:
-        o.visible_shadow = False
     lib.render_preview(lib.out_path("docs", "img", "kitchen-preview.png"), (1.4, -1.6, 1.6), (-0.2, 1.0, 1.0))
     sys.exit(0)
 
-# The outside scenery must not shade the room (it would block the sun).
-for o in outside:
-    o.visible_shadow = False
 baked = lib.join(static, "BAKED_kitchen")
 lib.unwrap(baked)
 img = lib.bake_lighting(baked, SIZE, SAMPLES, "kitchen_light")
@@ -275,15 +261,7 @@ png = lib.out_path("assets", "build", "kitchen_light.png")
 lib.tonemap_save(img, png, exposure=1.0, blur=1)
 lib.use_baked_material(baked, png, "kitchen_baked")
 
-out = lib.join(outside, "BAKED_outside")
-out.visible_shadow = False
-lib.unwrap(out)
-img2 = lib.bake_lighting(out, 256, 32, "outside_light")
-png2 = lib.out_path("assets", "build", "kitchen_outside.png")
-lib.tonemap_save(img2, png2, exposure=1.0, blur=1)
-lib.use_baked_material(out, png2, "outside_baked")
-
 photo_mat = lib.mat("photo", "#ffffff", 1.0)
 photo.data.materials.append(photo_mat)
-lib.export_glb(lib.out_path("assets", "build", "kitchen.glb"), [baked, out, photo, spawn_e] + helpers)
+lib.export_glb(lib.out_path("assets", "build", "kitchen.glb"), [baked, photo, hall_door, spawn_e] + helpers)
 print("STANDIN: exported kitchen.glb")

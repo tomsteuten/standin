@@ -37,18 +37,21 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 
 - `src/content.ts`: all player-facing wording.
 - `src/state.ts`: the save format (`SAVE_VERSION`), `restore()` validation, settings.
-- `src/main.ts`: boot, the opening card, targeting and inspecting, unseen changes, HUD, the loop, test hooks (`window.__standin`).
+- `src/main.ts`: boot (the kitchen first, the house in the background), the opening card, targeting, HUD, the loop, `?beat=N`, test hooks (`window.__standin`).
+- `src/story.ts`: the day. What each thing does in each beat, the unseen changes and their gates, timed events (Val calling, the phone), beat cards, the endings.
+- `src/ui.ts`: promise-based dialogs (look closely with job buttons, talk with numbered choices, full-screen cards) and the caption queue.
+- `src/world/world.ts`: the loaded rooms together: light per time of day, doors, actors, lamps, props, line-of-sight blocking.
 - `src/player.ts`: first-person movement, collision (circle vs boxes), keyboard, mouse, touch stick and look.
 - `src/world/loadRoom.ts`: loads a room GLB and reads its naming conventions.
-- `src/sound.ts`: generated room tone, started only after the first click.
-- `tools/blender/lib.py`: shared Blender helpers (materials, boxes, booleans, bake, tonemap, export). `tools/blender/<room>.py`: one script per room or asset.
+- `src/sound.ts`: generated room tone, phone ring and knock, started only after the first click.
+- `tools/blender/lib.py`: shared Blender helpers (materials, boxes, booleans, bake, tonemap, export). `tools/blender/<room>.py`: one script per room or asset (`kitchen.py` baked; `house.py` the greybox of everything else, plus your own gate at x = 200).
 - `scripts/`: `assets.mjs` (compression), `blender.mjs`, `budget.mjs`, `shots.mjs`.
-- `tests/`: Playwright specs; `helpers.ts` holds shared steps.
-- `docs/`: design, roadmap, asset prompts, `img/` (Blender previews).
+- `tests/`: Playwright specs (`kitchen.spec.ts`, `day.spec.ts`); `helpers.ts` holds shared steps and `SPOT`, where to stand to face each thing.
+- `docs/`: design (with the full script), roadmap, `house.md` (map), asset prompts, `img/` (Blender previews).
 
 ### Blender naming conventions (read by `loadRoom.ts`)
 
-`BAKED_*` is baked, drawn unlit. `COL_*` is an invisible collision box. `INT_<id>` is an invisible hit box for something you can look at closely. `SWAP_<id>` is a mesh whose picture the game swaps. `SPAWN` is an empty with a `yaw` property (degrees; 0 = north). Blender +Y (north) is three.js −Z.
+`BAKED_*` is baked, drawn unlit. `GREY_*` is flat greybox, lit in the browser. `COL_*` is an invisible collision box. `INT_<id>` is an invisible hit box for something you can look at closely. `SWAP_<id>` is a mesh whose picture the game swaps. `DOOR_<id>` swings about its origin (the hinge). `ACTOR_<id>` is a person stand-in, moved with its `INT_<id>`. `LAMP_<id>` glows when on. `PROP_<id>` can be hidden. `SPAWN` (or `SPAWN_<id>`) is an empty with a `yaw` property (degrees; 0 = north). Blender +Y (north) is three.js −Z.
 
 ## Hard rules
 
@@ -80,4 +83,4 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 
 ## Playtest switches
 
-None yet. Add `?beat=N` in phase 4 so any beat can be opened directly.
+`?beat=N` (1–4) opens that beat with a fresh day: 1 morning, 2 midday, 3 evening, 4 night. It replaces the save, and a plain reload (without the query) keeps going from there.

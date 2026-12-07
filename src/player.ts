@@ -7,6 +7,7 @@ const RADIUS = 0.25;
 const SPEED = 1.6; // m/s, an unhurried walk
 const TURN_SPEED = 1.9; // rad/s for arrow keys
 const PITCH_LIMIT = 1.25;
+const PITCH_SPEED = 1.2; // rad/s for R / F
 
 export interface PlayerOptions {
   reducedMotion: () => boolean;
@@ -84,6 +85,9 @@ export class Player {
       if (k.has('KeyA')) s -= 1;
       if (k.has('ArrowLeft')) this.targetYaw += TURN_SPEED * dt;
       if (k.has('ArrowRight')) this.targetYaw -= TURN_SPEED * dt;
+      // Look up and down from the keyboard (R / F, or Page Up / Page Down).
+      const up = (k.has('KeyR') || k.has('PageUp') ? 1 : 0) - (k.has('KeyF') || k.has('PageDown') ? 1 : 0);
+      if (up) this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + up * PITCH_SPEED * dt, -PITCH_LIMIT, PITCH_LIMIT);
       if (this.stick.id !== -1) {
         f += -this.stick.dy;
         s += this.stick.dx;
@@ -154,7 +158,7 @@ export class Player {
     const c = this.canvas;
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
-      if (e.code.startsWith('Arrow')) e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code.startsWith('Page')) e.preventDefault();
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
