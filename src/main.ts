@@ -313,14 +313,16 @@ function walkToward(ndc: THREE.Vector2) {
   floorRay.setFromCamera(ndc, player.camera);
   floorRay.far = 40;
   const hit = floorRay.intersectObjects(surfaces, false).find((h) => isShown(h.object));
-  const flood = nav.flood(player.x, player.z);
-  if (!hit || !flood) return;
+  if (!hit) return;
   const p = hit.point.clone();
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  if (n.y <= -0.7) return; // The ceiling and undersides answer with the tap ripple only.
   if (Math.abs(n.y) < 0.7) {
     // A wall or the side of something: aim for the floor just in front of it.
     p.sub(floorRay.ray.direction.clone().setY(0).normalize().multiplyScalar(0.35));
   }
+  const flood = nav.flood(player.x, player.z);
+  if (!flood) return;
   const k = flood.nearest(p.x, p.z, 1.5);
   if (k < 0) return;
   if (flood.cost(k) < 0.2) { player.stopRoute(); return; }

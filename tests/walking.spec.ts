@@ -53,6 +53,19 @@ test('reduced motion stops manual walking as soon as the key lifts', async ({ pa
 test.describe('phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'touch controls');
 
+  test('a tap on the ceiling answers where you tapped and leaves you standing still', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    // The ceiling above the kitchen window in the opening portrait view.
+    const before = await P(page);
+    await touchTap(page, 273, 211);
+    await expect(page.locator('.ripple')).toBeVisible();
+    expect((await P(page)).onRoute).toBe(false);
+    await step(page, 1);
+    expect((await P(page)).x).toBe(before.x);
+    expect((await P(page)).z).toBe(before.z);
+  });
+
   test('tap the floor across the kitchen: you walk round the table and the chair to it', async ({ page }) => {
     await open(page);
     await begin(page);
