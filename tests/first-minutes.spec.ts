@@ -88,27 +88,32 @@ test('talking to Val with the keyboard: one question, answered from the calendar
   await expect.poll(() => T(page)).toBe('window');
   await page.keyboard.press('e');
   await expect(page.locator('#talk')).toBeVisible();
-  await expect(page.locator('#talk')).toContainText('What time’s he due?');
+  await expect(page.locator('#talk-who')).toHaveText('Val');
+  await page.keyboard.press('Enter'); // "There you are!" -> Next
+  await expect(page.locator('#talk-say')).toContainText('What time’s he due?');
   await expect(page.locator('#talk-choices button')).toHaveCount(3);
   await expect(page.locator('#talk-choices button').first()).toBeFocused();
   await page.keyboard.press('Enter'); // "Six. I'm getting the good plates out."
-  await expect(page.locator('#talk')).toContainText('The good plates! He’ll be chuffed to bits.');
-  await expect(page.locator('#talk')).toContainText('mind that gutter');
-  await expect(page.locator('#talk-choices button')).toHaveText(['See you, Val']);
-  await expect(page.locator('#talk-choices button')).toBeFocused();
+  await expect(page.locator('#talk-say')).toContainText('The good plates! He’ll be chuffed to bits.');
+  await expect(page.locator('#talk-next')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#talk-say')).toContainText('tomatoes a drink');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#talk-say')).toContainText('mind that gutter');
   await page.keyboard.press('Enter');
   await expect(page.locator('#talk')).toBeHidden();
-  expect((await S(page)).valAnswer).toBe('right');
+  expect((await S(page)).answers.val).toBe(0);
   await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
   await step(page, 0.1);
   expect(await H(page, (h) => h.val)).toBe('leaving');
   expect(await T(page)).toBeNull(); // the window is a window again
   // She doesn't come back after a reload.
+  await step(page, 2.2);
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   await page.locator('#begin').click();
   expect(await H(page, (h) => h.val)).toBe('gone');
-  expect((await S(page)).valAnswer).toBe('right');
+  expect((await S(page)).answers.val).toBe(0);
 });
 
 test('phone: tap the window to talk to Val; a wrong answer is covered kindly', async ({ page, isMobile }) => {
@@ -123,29 +128,16 @@ test('phone: tap the window to talk to Val; a wrong answer is covered kindly', a
   // The panel sits low, so Val's hat in the window stays in view above it.
   const talk = (await page.locator('#talk').boundingBox())!;
   expect(talk.y).toBeGreaterThan(at.y);
+  await page.locator('#talk-next').tap();
   for (const b of await page.locator('#talk-choices button').all()) {
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   await page.locator('#talk-choices button', { hasText: 'Seven' }).tap();
-  await expect(page.locator('#talk')).toContainText('It’s on your calendar. I watched you write it.');
-  await expect(page.locator('#talk')).toContainText('far away this morning');
-  await page.locator('#talk-choices button').tap();
-  expect((await S(page)).valAnswer).toBe('wrong');
-});
-
-test('stepping away from Val: she waits and calls again', async ({ page }) => {
-  await open(page);
-  await begin(page);
-  await valArrives(page);
-  await H(page, (h) => h.inspect('window'));
-  await expect(page.locator('#talk')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#talk-say')).toContainText('It’s on your calendar. I watched you write it.');
+  await expect(page.locator('#talk-say')).toContainText('far away this morning');
+  for (let i = 0; i < 3; i++) await page.locator('#talk-next').tap();
   await expect(page.locator('#talk')).toBeHidden();
-  await expect.poll(() => H(page, (h) => h.val)).toBe('waiting');
-  expect((await S(page)).valAnswer).toBeNull();
-  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
-  await step(page, 17);
-  await expect(page.locator('#caption')).toContainText('Sparrow');
+  expect((await S(page)).answers.val).toBe(1);
 });
 
 test('every tap answers: a ripple on nothing, "a bit closer" when too far', async ({ page, isMobile }) => {

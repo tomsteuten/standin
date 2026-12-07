@@ -1,9 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
 export type Hook = {
-  state: Record<string, unknown> & {
-    photoChanged: boolean; noticedPhoto: boolean; sawPhoto: boolean; readCard: boolean;
-    finds: string[]; valAnswer: string | null;
+  state: {
+    started: boolean; beat: number; beatShown: boolean; flags: Record<string, boolean>; finds: string[];
+    seen: Record<string, boolean>; changed: Record<string, boolean>; noticed: Record<string, boolean>;
+    answers: Record<string, number>; gutter: boolean; tomatoes: boolean; letter: string; ending: string; endStep: number;
   };
   player: { x: number; z: number; yaw: number; pitch: number; enabled: boolean; onRoute: boolean };
   settings: { walk: 'tap' | 'stick'; reducedMotion: boolean; sound: boolean };
@@ -18,7 +19,8 @@ export type Hook = {
   lookAtThing(id: string): boolean;
   place(x: number, z: number, yaw: number): void;
   turn(rad: number): void;
-  inspect(id: string): void;
+  inspect(id: string): Promise<void>;
+  doorOpen(id: string): boolean;
   step(seconds: number): void;
 };
 
@@ -31,11 +33,11 @@ export const NEAR_CALENDAR: [number, number] = [-1.2, 0.6];
 export const NEAR_LIST: [number, number] = [1.4, -0.1];
 export const AT_WINDOW: [number, number] = [0.1, 0.4];
 
-export async function open(page: Page, { fresh = true } = {}) {
+export async function open(page: Page, { fresh = true, query = '' } = {}) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('./');
+  await page.goto('./' + query);
   if (fresh) {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
@@ -137,4 +139,74 @@ export async function walkUntilArrived(page: Page, maxSeconds = 12) {
     }
     return track;
   }, maxSeconds);
+}
+
+/** Where to stand to see each thing in the house (three.js coordinates: x east, z south). See docs/house.md. */
+export const SPOT: Record<string, [number, number]> = {
+  card: [0.7, 0.9],
+  photo: [1.2, 0.1],
+  list: [1.3, 0.1],
+  mug: [-0.9, -0.4],
+  calendar: [-1.1, 0.8],
+  plates: [-1.3, -0.3],
+  door: [-1.2, 0.8],
+  phone: [-3.0, 3.67],
+  letter: [-3.0, 4.2],
+  frontdoor: [-2.86, 4.1],
+  couch: [-5.6, 3.2],
+  loungephoto: [-6.2, 3.4],
+  lamp: [-5.0, -1.6],
+  radio: [-3.5, -2.8],
+  gutter: [-0.8, -3.5],
+  tomatoes: [5.6, -4.0],
+  dad: [-4.6, 5.9],
+  gate: [-2.8, 8.8],
+  owndoor: [200, -1.5],
+};
+
+/** Stand by a thing (by teleport), check it's the target, and open it with the on-screen label. */
+export async function use(page: Page, id: string) {
+  await playing(page);
+  await faceThing(page, ...SPOT[id], id);
+  await expect.poll(() => T(page)).toBe(id);
+  await page.locator('#target').click();
+}
+
+/** Play a conversation through, picking these answers in order (by number key, or by clicking). */
+export async function talk(page: Page, picks: number[], { keys = false } = {}) {
+  const dlg = page.locator('#talk');
+  await expect(dlg).toBeVisible();
+  let i = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    if (!(await dlg.evaluate((d: HTMLDialogElement) => d.open))) return;
+    const choices = page.locator('#talk-choices button');
+    if (await choices.count()) {
+      const n = picks[i++] ?? 0;
+      if (keys) await page.keyboard.press(String(n + 1));
+      else await choices.nth(n).click();
+    } else if (await page.locator('#talk-next').isVisible()) {
+      if (keys) await page.keyboard.press('Enter');
+      else await page.locator('#talk-next').click();
+    }
+    await page.waitForTimeout(40);
+  }
+  throw new Error('conversation did not end');
+}
+
+/** Close a time card, checking its title. */
+export async function carryOn(page: Page, title?: string | RegExp) {
+  await expect(page.locator('#card')).toBeVisible();
+  if (title) await expect(page.locator('#card-title')).toHaveText(title);
+  await page.locator('#card-go').click();
+}
+
+/** Press a job's button on the inspect card, then Back. */
+export async function job(page: Page, label: string) {
+  await page.locator('#insp-actions button', { hasText: label }).click();
+  await page.locator('#insp-close').click();
+  await expect(page.locator('#inspect')).toBeHidden();
+}
+
+export async function place(page: Page, x: number, z: number, yaw: number) {
+  await H(page, (h, a) => { h.place(a[0], a[1], a[2]); h.step(0.05); }, [x, z, yaw] as [number, number, number]);
 }

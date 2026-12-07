@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { begin, faceThing, FRIDGE_VIEW, H, NEAR_CARD, NEAR_PHOTO, open, P, S, step, T, turn, valArrives } from './helpers';
+import { begin, faceThing, FRIDGE_VIEW, H, NEAR_CARD, NEAR_PHOTO, open, P, playing, S, step, T, talk, turn, valArrives } from './helpers';
 
 test('opening card loads the kitchen and starts with no errors', async ({ page, isMobile }) => {
   const errors = await open(page);
@@ -38,7 +38,7 @@ test('reading the card: target label, inspect, close with Escape', async ({ page
   await expect(page.locator('#insp-close')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#inspect')).toBeHidden();
-  expect((await S(page)).readCard).toBe(true);
+  expect((await S(page)).flags.readCard).toBe(true);
   await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
 });
 
@@ -52,20 +52,20 @@ test('the photo changes only while out of sight; looking closely is how you noti
   await page.locator('#insp-close').click();
   // Still looking at it: nothing changes.
   await step(page, 1.8);
-  expect((await S(page)).photoChanged).toBe(false);
+  expect((await S(page)).changed.photo).toBe(false);
   // Turn away: it changes.
   await turn(page, Math.PI);
   await step(page, 1.5);
-  expect((await S(page)).photoChanged).toBe(true);
+  expect((await S(page)).changed.photo).toBe(true);
   // Look back from a normal distance: no announcement. The player catches it by looking closely.
   await faceThing(page, ...FRIDGE_VIEW, 'photo');
   await step(page, 1.5);
   await expect(page.locator('#caption')).toBeHidden();
-  expect((await S(page)).noticedPhoto).toBe(false);
+  expect((await S(page)).noticed.photo).toBe(false);
   await expect.poll(() => T(page)).toBe('photo');
   await page.locator('#target').click();
   await expect(page.locator('#inspect')).toContainText('The gate is open now');
-  expect((await S(page)).noticedPhoto).toBe(true);
+  expect((await S(page)).noticed.photo).toBe(true);
   await page.locator('#insp-close').click();
   await expect(page.locator('#caption')).toBeHidden();
 });
@@ -77,45 +77,47 @@ test('the caption is only a late fallback, after looking straight at the changed
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
   await step(page, 1.5);
-  expect((await S(page)).photoChanged).toBe(true);
+  expect((await S(page)).changed.photo).toBe(true);
   await faceThing(page, ...FRIDGE_VIEW, 'photo');
   await step(page, 4);
   await expect(page.locator('#caption')).toBeHidden();
   await step(page, 3.5);
   await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
-  expect((await S(page)).noticedPhoto).toBe(true);
+  expect((await S(page)).noticed.photo).toBe(true);
 });
 
-test('the end-of-prototype panel waits for Val and the photo, then a calm moment', async ({ page }) => {
+test('midday waits for Val, the morning\'s finds and the photo, then a calm moment', async ({ page }) => {
   await open(page);
   await begin(page);
-  await H(page, (h) => h.inspect('photo'));
-  await page.locator('#insp-close').click();
+  for (const id of ['mug', 'calendar', 'list', 'photo']) {
+    await H(page, (h, i) => { void h.inspect(i); }, id);
+    await page.locator('#insp-close').click();
+    await playing(page);
+  }
   await turn(page, Math.PI);
   await step(page, 1.5);
-  expect((await S(page)).photoChanged).toBe(true);
-  await H(page, (h) => h.inspect('photo'));
+  expect((await S(page)).changed.photo).toBe(true);
+  await H(page, (h) => { void h.inspect('photo'); });
   await page.locator('#insp-close').click();
-  // Noticed, but Val hasn't been yet: no panel.
+  // Caught, but Val hasn't been yet: still morning.
   await H(page, (h) => h.place(0, 0.5, Math.PI)); // facing the bare south-east wall
   await step(page, 4.5);
-  await expect(page.locator('#end')).toBeHidden();
+  await expect(page.locator('#card')).toBeHidden();
   await valArrives(page);
-  await H(page, (h) => h.inspect('window'));
-  await page.locator('#talk-choices button').first().click();
-  await page.locator('#talk-choices button').first().click();
+  await H(page, (h) => { void h.inspect('window'); });
+  await talk(page, [0]);
   // Not while something is under the crosshair.
   await H(page, (h) => { h.place(1.2, 0.1, 0); h.lookAtThing('photo'); });
-  await expect(page.locator('#talk')).toBeHidden();
-  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
-  await step(page, 4.5);
-  await expect(page.locator('#end')).toBeHidden();
+  await playing(page);
+  await step(page, 20); // Val walks off along the fence
+  await expect(page.locator('#card')).toBeHidden();
   await H(page, (h) => h.place(0, 0.5, Math.PI));
   await step(page, 4.5);
-  await expect(page.locator('#end')).toBeVisible();
-  await expect(page.locator('#end')).toContainText('End of prototype 2');
-  await page.locator('#end-close').click();
-  await expect(page.locator('#end')).toBeHidden();
+  await expect(page.locator('#card')).toBeVisible();
+  await expect(page.locator('#card-title')).toHaveText('12.30 pm');
+  await page.locator('#card-go').click();
+  expect((await S(page)).beat).toBe(2);
+  await expect(page.locator('#goal')).toBeHidden(); // the morning's goal goes with the morning
 });
 
 test('walking: keyboard moves you, walls stop you', async ({ page, isMobile }) => {
@@ -150,21 +152,21 @@ test('progress survives a reload', async ({ page }) => {
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
   await step(page, 1.5);
-  expect((await S(page)).photoChanged).toBe(true);
+  expect((await S(page)).changed.photo).toBe(true);
   await step(page, 2.2); // position autosaves every 2 s
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   await expect(page.locator('#begin')).toHaveText('Carry on');
   await expect(page.locator('#restart')).toBeVisible();
   const s = await S(page);
-  expect(s.photoChanged).toBe(true);
+  expect(s.changed.photo).toBe(true);
   expect(s.finds).toEqual(['photo']);
   await page.locator('#begin').click();
   await expect(page.locator('#goal-count')).toHaveText('1/4');
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   await page.locator('#restart').click();
-  expect((await S(page)).photoChanged).toBe(false);
+  expect((await S(page)).changed.photo).toBe(false);
   await expect(page.locator('#goal-count')).toHaveText('0/4');
 });
 

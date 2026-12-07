@@ -75,9 +75,13 @@ add(lib.box("wall_e", X1, Y0, 0, X1 + T, Y1, H, M["wall"]))
 # West wall with a doorway to the hall (y -1.25..-0.4)
 DY0, DY1, DZ = -1.25, -0.4, 2.05
 add(lib.cut(lib.box("wall_w", X0 - T, Y0, 0, X0, Y1, H, M["wall"]), X0 - T - 0.1, DY0, -0.1, X0 + 0.1, DY1, DZ))
-# The hall door, closed for now, set back in its frame
-add(lib.box("hall_door", X0 - T + 0.02, DY0 + 0.02, 0, X0 - T + 0.06, DY1 - 0.02, DZ - 0.01, M["door"], 0.005))
-add(lib.box("door_knob", X0 - 0.08, DY1 - 0.14, 0.97, X0 - 0.02, DY1 - 0.1, 1.01, M["steel"], 0.01))
+# The hall door, set back in its frame. Not baked: it swings open (into the kitchen) once the card is read.
+# DOOR_hall's origin is its hinge, on the south jamb; the game turns it -90 degrees to open it.
+hall_door = lib.join([
+    lib.box("hall_door", X0 - T + 0.02, DY0 + 0.02, 0, X0 - T + 0.06, DY1 - 0.02, DZ - 0.01, M["door"], 0.005),
+    lib.box("door_knob", X0 - 0.08, DY1 - 0.14, 0.97, X0 - 0.02, DY1 - 0.1, 1.01, M["steel"], 0.01),
+], "DOOR_hall")
+lib.set_origin(hall_door, (X0 - T + 0.04, DY0 + 0.02, 0))
 for a0, a1 in [(DY0 - 0.06, DY0), (DY1, DY1 + 0.06)]:
     add(lib.box("door_jamb", X0 - 0.01, a0, 0, X0 + 0.02, a1, DZ, M["trim"]))
 add(lib.box("door_head", X0 - 0.01, DY0 - 0.06, DZ, X0 + 0.02, DY1 + 0.06, DZ + 0.06, M["trim"]))
@@ -91,7 +95,8 @@ for i, (a, b) in enumerate([(WX0 - 0.04, WX0), (WX1, WX1 + 0.04), ((WX0 + WX1) /
     add(lib.box(f"win_v{i}", a, Y1 + 0.03, WZ0, b, Y1 + 0.07, WZ1, M["trim"]))
 add(lib.box("win_top", WX0 - 0.04, Y1 + 0.03, WZ1 - 0.02, WX1 + 0.04, Y1 + 0.07, WZ1 + 0.04, M["trim"]))
 add(lib.box("win_mid", WX0, Y1 + 0.03, 1.62, WX1, Y1 + 0.07, 1.65, M["trim"]))
-# What you see outside: sky, the side fence, a hedge and next door's roofline.
+# The painted outside: no longer exported (the real back yard is in tools/blender/house.py, drawn by the
+# game), but kept in the scene while baking so the light through the window stays as it was.
 sky = lib.gradient_emit_mat("outside", [(0.0, "#6f8f4c"), (0.3, "#8aa75e"), (0.34, "#c9b48c"),
                                         (0.5, "#c9b48c"), (0.52, "#a8c4dc"), (1.0, "#d7e6f1")], 2.4, "Z", -3.0, 3.0)
 outside = []
@@ -266,17 +271,18 @@ lib.area_light("bounce", (0, 0, H - 0.05), (0, 0, -1), 3.0, 2.6, 25, "#ffe8c8")
 
 # ------------------------------------------------------------------ helpers for the game
 helpers = []
-# Collision boxes (players are 0.25 m radius; the game pads boxes)
+# Collision boxes, fitted to the walls (the back yard and hall are walkable on the other side).
 helpers += [
     lib.helper_box("COL_bench", BX0, BY0, 0, BX1 + 0.02, Y1, 1.0),
     lib.helper_box("COL_fridge", FX0, FY0, 0, FX1, FY1, FZ),
     lib.helper_box("COL_table", TXc - 0.6, TYc - 0.42, 0, TXc + 0.6, TYc + 0.42, 0.8),
     lib.helper_box("COL_chair1", TXc - 0.48, TYc - 0.83, 0, TXc - 0.02, TYc - 0.37, 0.9),
     lib.helper_box("COL_chair2", TXc + 0.07, TYc + 0.39, 0, TXc + 0.53, TYc + 0.85, 0.9),
-    lib.helper_box("COL_wall_n", X0 - 1, Y1, 0, X1 + 1, Y1 + 1, H),
-    lib.helper_box("COL_wall_s", X0 - 1, Y0 - 1, 0, X1 + 1, Y0, H),
-    lib.helper_box("COL_wall_e", X1, Y0 - 1, 0, X1 + 1, Y1 + 1, H),
-    lib.helper_box("COL_wall_w", X0 - 1, Y0 - 1, 0, X0, Y1 + 1, H),
+    lib.helper_box("COL_wall_n", X0 - T, Y1, 0, X1 + T, Y1 + T, H),
+    lib.helper_box("COL_wall_s", X0 - T, Y0 - T, 0, X1 + T, Y0, H),
+    lib.helper_box("COL_wall_e", X1, Y0 - T, 0, X1 + T, Y1 + T, H),
+    lib.helper_box("COL_wall_w1", X0 - T, Y0 - T, 0, X0, DY0, H),
+    lib.helper_box("COL_wall_w2", X0 - T, DY1, 0, X0, Y1 + T, H),
 ]
 # Things you can look at closely
 helpers += [
@@ -286,25 +292,13 @@ helpers += [
     lib.helper_box("INT_mug", MUGX - 0.11, MUGY - 0.11, 0.88, MUGX + 0.12, MUGY + 0.1, 1.08, {"label": "Mug"}),
     lib.helper_box("INT_calendar", KX0 - 0.03, Y0, KZ0 - 0.03, KX1 + 0.03, Y0 + 0.08, KZ1 + 0.03, {"label": "Calendar"}),
     lib.helper_box("INT_list", LX0 - 0.03, FY0 - 0.06, LZ0 - 0.03, LX1 + 0.02, FY0, LZ1 + 0.04, {"label": "List"}),
+    # The top cupboard, left of the window: the good plates.
+    lib.helper_box("INT_plates", BX0 + 0.05, Y1 - 0.4, 1.6, WX0 - 0.2, Y1 - 0.34, 2.2, {"label": "Cupboard"}),
     # Val, over the side fence: only active while she's there (main.ts)
     lib.helper_box("INT_window", WX0, Y1 - 0.02, WZ0, WX1, Y1 + 0.05, WZ1, {"label": "Window"}),
 ]
 
-# Val's sunhat: the only part of her you see, bobbing along above the side fence. The game moves it.
-val = bpy.data.objects.new("ACTOR_val", None)
-bpy.context.scene.collection.objects.link(val)
-val.location = (-4.5, FENCE_Y + 0.35, FENCE_H - 0.03)
-val.scale = (1.25, 1.25, 1.25)
-# A generous garden sunhat: it has to read at a glance through the window on a phone.
-hat = [lib.cyl("val_brim", 0, 0, 0.16, 0.18, 0.34, M["straw"], 32, 0.27),
-       lib.cyl("val_crown", 0, 0, 0.18, 0.33, 0.14, M["straw"], 24, 0.12),
-       lib.cyl("val_band", 0, 0, 0.18, 0.23, 0.143, M["top"], 24, 0.134),
-       lib.cyl("val_head", 0, 0, -0.06, 0.18, 0.1, lib.mat("val_hair", "#b8b2a8", 0.9), 16, 0.11)]
-for o in hat:
-    o.parent = val
-    o.visible_shadow = False
-helpers.append(val)
-helpers += hat
+# Val's sunhat lives in tools/blender/house.py now, above the real back fence.
 spawn_e = lib.spawn(0.9, -1.2, 25)  # by the south wall, looking towards the window and fridge
 
 # ------------------------------------------------------------------ preview or bake + export
@@ -330,15 +324,7 @@ png = lib.out_path("assets", "build", "kitchen_light.png")
 lib.tonemap_save(img, png, exposure=1.0, blur=1)
 lib.use_baked_material(baked, png, "kitchen_baked")
 
-out = lib.join(outside, "BAKED_outside")
-out.visible_shadow = False
-lib.unwrap(out)
-img2 = lib.bake_lighting(out, 256, 32, "outside_light")
-png2 = lib.out_path("assets", "build", "kitchen_outside.png")
-lib.tonemap_save(img2, png2, exposure=1.0, blur=1)
-lib.use_baked_material(out, png2, "outside_baked")
-
 photo_mat = lib.mat("photo", "#ffffff", 1.0)
 photo.data.materials.append(photo_mat)
-lib.export_glb(lib.out_path("assets", "build", "kitchen.glb"), [baked, out, photo, spawn_e] + helpers)
+lib.export_glb(lib.out_path("assets", "build", "kitchen.glb"), [baked, photo, hall_door, spawn_e] + helpers)
 print("STANDIN: exported kitchen.glb")

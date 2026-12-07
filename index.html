@@ -8,7 +8,7 @@
     <title>Stand-In</title>
   </head>
   <body>
-    <canvas id="scene" tabindex="0" aria-label="The kitchen at No. 17."></canvas>
+    <canvas id="scene" tabindex="0" aria-label="No. 17."></canvas>
 
     <section id="opening" class="overlay" aria-labelledby="op-title">
       <div class="ticket">
@@ -44,14 +44,6 @@
       </div>
       <div id="stick" aria-hidden="true"><div class="knob"></div></div>
       <p id="rotate-hint" class="toast top" hidden>Turn your phone sideways for a wider view.</p>
-      <section id="end" class="panel end" hidden aria-labelledby="end-title">
-        <h2 id="end-title"></h2>
-        <p id="end-body"></p>
-        <div class="actions">
-          <button id="end-restart" class="primary">Start again</button>
-          <button id="end-close" class="quiet">Keep looking</button>
-        </div>
-      </section>
     </div>
 
     <dialog id="inspect" aria-labelledby="insp-title">
@@ -59,14 +51,27 @@
       <img id="insp-img" alt="" hidden />
       <div id="insp-body"></div>
       <p id="insp-note" class="note" hidden></p>
-      <button id="insp-close" class="primary">Back</button>
+      <div class="actions">
+        <span id="insp-actions" class="actions-inline"></span>
+        <button id="insp-close" class="primary">Back</button>
+      </div>
     </dialog>
 
-    <dialog id="talk" class="talk" aria-labelledby="talk-who">
+    <dialog id="talk" class="talk" aria-labelledby="talk-who" aria-describedby="talk-say">
       <p id="talk-who" class="speaker"></p>
-      <div id="talk-lines" aria-live="polite"></div>
+      <p id="talk-say" class="say" aria-live="polite"></p>
       <div id="talk-choices" class="choices"></div>
+      <button id="talk-next" class="primary">Next</button>
     </dialog>
+
+    <section id="card" class="overlay card-overlay" aria-labelledby="card-title" aria-modal="true" role="dialog" hidden>
+      <div class="ticket">
+        <p id="card-kicker" class="kicker"></p>
+        <h2 id="card-title"></h2>
+        <div id="card-body"></div>
+        <div class="actions"><button id="card-go" class="primary">Carry on</button></div>
+      </div>
+    </section>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
