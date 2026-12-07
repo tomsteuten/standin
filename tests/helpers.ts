@@ -16,6 +16,7 @@ export type Hook = {
   place(x: number, z: number, yaw: number): void;
   turn(rad: number): void;
   inspect(id: string): void;
+  step(seconds: number): void;
 };
 
 // Where to stand to see each thing (three.js coordinates: x east, z south).
@@ -58,13 +59,16 @@ export async function faceThing(page: Page, x: number, z: number, id: string) {
     const h = (window as unknown as { __standin: Hook }).__standin;
     h.place(x as number, z as number, 0);
     h.lookAtThing(id as string);
+    h.step(0.05);
   }, [x, z, id] as const);
-  await page.waitForTimeout(150);
 }
+
+/** Advance game time without waiting for frames. */
+export const step = (page: Page, seconds: number) => H(page, (h, s) => h.step(s), seconds);
 
 /** Bring Val to the fence without waiting for her walk. */
 export async function valArrives(page: Page) {
-  await H(page, (h) => { h.playTime = 45; h.valArrives(); });
+  await H(page, (h) => { h.playTime = 45; h.valArrives(); h.step(0.2); });
   await expect.poll(() => H(page, (h) => h.val)).toBe('waiting');
 }
 
@@ -72,7 +76,7 @@ export const S = (page: Page) => page.evaluate(() => (window as unknown as { __s
 export const P = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.player);
 export const T = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.target);
 export const turn = (page: Page, rad: number) =>
-  page.evaluate((r) => (window as unknown as { __standin: Hook }).__standin.turn(r), rad);
+  page.evaluate((r) => { const h = (window as unknown as { __standin: Hook }).__standin; h.turn(r); h.step(0.05); }, rad);
 
 /** A one-finger touch drag on the canvas (Playwright has no touch drag), optionally held at the end. */
 export async function touchDrag(page: Page, from: [number, number], to: [number, number], { steps = 12, holdMs = 0, id = 7 } = {}) {
@@ -89,7 +93,8 @@ export async function touchDrag(page: Page, from: [number, number], to: [number,
       fire('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
       await new Promise((r) => requestAnimationFrame(r));
     }
-    if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
+    // Hold in game time, not wall time: CI draws only a few frames a second.
+    if (holdMs) (window as unknown as { __standin: { step(s: number): void } }).__standin.step(holdMs / 1000);
     fire('touchend', to[0], to[1]);
   }, { from, to, steps, holdMs, id });
 }

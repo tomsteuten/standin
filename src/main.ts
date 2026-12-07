@@ -507,7 +507,13 @@ const clock = new THREE.Clock();
 let saveTimer = 0;
 let playTime = 0; // seconds of actual play (not counting the opening card or open panels)
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  tick(Math.min(clock.getDelta(), 0.1));
+  renderer.render(scene, player.camera);
+  requestAnimationFrame(frame);
+}
+
+/** Everything but drawing: one step of the game. */
+function tick(dt: number) {
   player.update(dt);
   player.camera.updateMatrixWorld();
   if (room && !$('hud').hidden) {
@@ -532,8 +538,6 @@ function frame() {
     }
   }
   glints?.update(dt, player.camera, wantsGlint, (p) => inView(p, 0.02), settings.reducedMotion);
-  renderer.render(scene, player.camera);
-  requestAnimationFrame(frame);
 }
 
 // ------------------------------------------------------------------ test hooks (no effect on play)
@@ -567,6 +571,8 @@ window.__standin = {
   place(x: number, z: number, yaw: number) { player.place(x, z, yaw); },
   turn(rad: number) { player.place(player.x, player.z, player.yaw + rad); },
   inspect,
+  /** Run the game forward in fixed steps, without waiting for frames (slow CI renders a few fps). */
+  step(seconds: number) { for (let t = 0; t < seconds; t += 0.05) tick(0.05); },
 };
 
 fillOpening();

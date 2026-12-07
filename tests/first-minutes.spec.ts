@@ -2,7 +2,7 @@
 // and Val over the fence in the first minute.
 import { expect, test } from '@playwright/test';
 import {
-  AT_WINDOW, begin, faceThing, H, NEAR_CALENDAR, NEAR_LIST, NEAR_MUG, NEAR_PHOTO, open, P, S, T, touchDrag, valArrives,
+  AT_WINDOW, begin, faceThing, H, NEAR_CALENDAR, NEAR_LIST, NEAR_MUG, NEAR_PHOTO, open, P, S, step, T, touchDrag, valArrives,
 } from './helpers';
 
 test('finding things about them fills the goal and the list of what you know', async ({ page, isMobile }) => {
@@ -26,7 +26,8 @@ test('finding things about them fills the goal and the list of what you know', a
     await expect(page.locator('#insp-note')).toContainText('Noted:');
     await page.keyboard.press('Escape');
     await expect(page.locator('#goal-count')).toHaveText(`${i + 1}/4`);
-    await page.waitForTimeout(100);
+    await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+    await step(page, 0.05);
     expect(await H(page, (h) => h.glints)).not.toContain(id);
   }
   await expect(page.locator('#toast')).toHaveText('That’s enough to get by. Probably.');
@@ -55,13 +56,13 @@ test('Val arrives within the first minute and calls until you come to the window
   await begin(page);
   // Before she arrives, the window is just a window.
   await faceThing(page, ...AT_WINDOW, 'window');
-  await page.waitForTimeout(200);
   expect(await T(page)).toBeNull();
   expect(await H(page, (h) => h.val)).toBe('away');
   // Within a minute of play, she arrives even if you haven't found anything.
-  await H(page, (h) => { h.playTime = 41; });
-  await expect.poll(() => H(page, (h) => h.val), { timeout: 3000 }).toBe('arriving');
-  await expect.poll(() => H(page, (h) => h.val), { timeout: 12_000 }).toBe('waiting');
+  await H(page, (h) => { h.playTime = 41; h.step(0.1); });
+  expect(await H(page, (h) => h.val)).toBe('arriving');
+  await step(page, 6);
+  expect(await H(page, (h) => h.val)).toBe('waiting');
   await expect(page.locator('#caption')).toHaveText('Val, next door: “Morning, Sparrow!”');
   await expect.poll(() => T(page)).toBe('window');
   await expect(page.locator('#target')).toHaveText('Talk to Val');
@@ -73,8 +74,9 @@ test('Val arrives sooner once you start looking around', async ({ page }) => {
   await begin(page);
   await H(page, (h) => { h.inspect('mug'); });
   await page.keyboard.press('Escape');
-  await H(page, (h) => { h.playTime = 15; });
-  await expect.poll(() => H(page, (h) => h.val), { timeout: 3000 }).toBe('arriving');
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+  await H(page, (h) => { h.playTime = 15; h.step(0.1); });
+  expect(await H(page, (h) => h.val)).toBe('arriving');
 });
 
 test('talking to Val with the keyboard: one question, answered from the calendar; remembered', async ({ page, isMobile }) => {
@@ -97,9 +99,9 @@ test('talking to Val with the keyboard: one question, answered from the calendar
   await page.keyboard.press('Enter');
   await expect(page.locator('#talk')).toBeHidden();
   expect((await S(page)).valAnswer).toBe('right');
-  expect((await P(page)).enabled).toBe(true);
-  await expect.poll(() => H(page, (h) => h.val)).toBe('leaving');
-  await page.waitForTimeout(200);
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+  await step(page, 0.1);
+  expect(await H(page, (h) => h.val)).toBe('leaving');
   expect(await T(page)).toBeNull(); // the window is a window again
   // She doesn't come back after a reload.
   await page.reload();
@@ -139,9 +141,11 @@ test('stepping away from Val: she waits and calls again', async ({ page }) => {
   await expect(page.locator('#talk')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#talk')).toBeHidden();
-  expect(await H(page, (h) => h.val)).toBe('waiting');
+  await expect.poll(() => H(page, (h) => h.val)).toBe('waiting');
   expect((await S(page)).valAnswer).toBeNull();
-  await expect(page.locator('#caption')).toContainText('Sparrow', { timeout: 15_000 });
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+  await step(page, 17);
+  await expect(page.locator('#caption')).toContainText('Sparrow');
 });
 
 test('every tap answers: a ripple on nothing, "a bit closer" when too far', async ({ page, isMobile }) => {
@@ -193,6 +197,7 @@ test('phone: calm look; the view never ends up at the ceiling or floor', async (
   expect(low).toBeGreaterThanOrEqual(-0.69);
   // The Level button brings it back.
   await page.locator('#btn-level').tap();
+  await step(page, 1);
   await expect.poll(async () => Math.abs((await P(page)).pitch + 0.05)).toBeLessThan(0.02);
   // A drag that starts on the stick walks, and stays a walk even if it wanders right.
   const c = await P(page);
@@ -210,7 +215,7 @@ test('walking eases the view back towards level', async ({ page, isMobile }) => 
   const before = (await P(page)).pitch;
   expect(before).toBeLessThan(-0.4);
   await page.keyboard.down('ArrowDown');
-  await page.waitForTimeout(1500);
+  await step(page, 1.5);
   await page.keyboard.up('ArrowDown');
   expect((await P(page)).pitch).toBeGreaterThan(before + 0.2);
 });
@@ -227,5 +232,6 @@ test('desktop: mouse drag look is clamped too', async ({ page, isMobile }) => {
   expect(p).toBeLessThanOrEqual(0.51);
   expect(p).toBeGreaterThanOrEqual(-0.69);
   await page.locator('#btn-level').click();
+  await step(page, 1);
   await expect.poll(async () => Math.abs((await P(page)).pitch + 0.05)).toBeLessThan(0.02);
 });
