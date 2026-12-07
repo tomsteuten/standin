@@ -64,9 +64,14 @@ const nav = new Nav();
 let navFor: THREE.Box3[] | null = null; // the colliders the walk grid was built from
 /** Where you're walking to: a soft ring on the floor. */
 const ring = new THREE.Mesh(
-  new THREE.RingGeometry(0.12, 0.18, 40).rotateX(-Math.PI / 2),
+  new THREE.RingGeometry(0.15, 0.20, 40).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0xfffbef, transparent: true, opacity: 0.85, depthWrite: false }),
 );
+// The dark rim stays legible on sunlit boards. Both bands sit on the reachable floor cell.
+ring.add(new THREE.Mesh(
+  new THREE.RingGeometry(0.20, 0.225, 40).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x513b2e, depthWrite: false }),
+));
 ring.renderOrder = 5;
 ring.visible = false;
 scene.add(ring);
@@ -283,7 +288,7 @@ function centreOf(id: string): THREE.Vector3 | null {
   return m ? new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()) : null;
 }
 
-/** Walk up to something you tapped from further away, turn to face it, and look closely. */
+/** Walk within reach of the selected thing and open it, even if you looked around on the way. */
 function walkToThing(id: string) {
   const c = centreOf(id);
   const flood = nav.flood(player.x, player.z);
@@ -294,9 +299,9 @@ function walkToThing(id: string) {
   let k = flood.best(c.x, c.z, Math.min(STANDOFF + (reach > REACH ? 0.6 : 0), reach - 0.3), sees);
   if (k < 0) k = flood.best(c.x, c.z, reach - 0.2, sees);
   if (k < 0) { ripple(innerWidth / 2, innerHeight / 2, UI.closer); return; }
-  player.follow(flood.path(k), c, () => {
+  player.follow(flood.path(k), () => {
     arrived();
-    // You've turned to face it (or are turning): open it if it's still there and in reach.
+    // The story or a door may have changed during the walk.
     const eye = new THREE.Vector3(player.x, 1.6, player.z);
     if (story.available(id) && eye.distanceTo(c) <= reach + 0.2 && !world.blocked(eye, c)) void story.interact(id);
   });
@@ -308,17 +313,20 @@ function walkToward(ndc: THREE.Vector2) {
   floorRay.setFromCamera(ndc, player.camera);
   floorRay.far = 40;
   const hit = floorRay.intersectObjects(surfaces, false).find((h) => isShown(h.object));
-  const flood = nav.flood(player.x, player.z);
-  if (!hit || !flood) return;
+  if (!hit) return;
   const p = hit.point.clone();
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  if (n.y <= -0.7) return; // The ceiling and undersides answer with the tap ripple only.
   if (Math.abs(n.y) < 0.7) {
     // A wall or the side of something: aim for the floor just in front of it.
     p.sub(floorRay.ray.direction.clone().setY(0).normalize().multiplyScalar(0.35));
   }
+  const flood = nav.flood(player.x, player.z);
+  if (!flood) return;
   const k = flood.nearest(p.x, p.z, 1.5);
-  if (k < 0 || flood.cost(k) < 0.2) return;
-  player.follow(flood.path(k), null, arrived);
+  if (k < 0) return;
+  if (flood.cost(k) < 0.2) { player.stopRoute(); return; }
+  player.follow(flood.path(k), arrived);
 }
 
 /** Is this object (and everything above it) shown? (Val's hat is hidden when she's not there.) */
@@ -332,14 +340,11 @@ function arrived() {
   if (touch && !settings.reducedMotion) navigator.vibrate?.(12);
 }
 
-let ringTime = 0;
-function updateRing(dt: number) {
+function updateRing() {
   const end = player.routeEnd;
   ring.visible = !!end;
   if (!end) return;
   ring.position.set(end.x, 0.015, end.y);
-  ringTime += dt;
-  ring.scale.setScalar(settings.reducedMotion ? 1 : 1 + 0.12 * Math.sin(ringTime * 5));
 }
 
 // ------------------------------------------------------------------ the goal: what you know about them (the morning)
@@ -452,7 +457,7 @@ function tick(dt: number, storyDt = dt) {
     }
     if ($('goal').hidden !== (state.beat !== 1)) syncGoal();
   }
-  updateRing(dt);
+  updateRing();
   glints.update(dt, player.camera, (id) => player.enabled && story.wantsGlint(id), (p) => story.visible(p, 0.02), settings.reducedMotion);
 }
 

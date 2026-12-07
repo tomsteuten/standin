@@ -29,7 +29,7 @@ test('reading the card opens the hall door; before that it says why not', async 
   expect(await doorOpen(page, 'hall')).toBe(false);
   await use(page, 'card');
   await page.locator('#insp-close').click();
-  expect(await doorOpen(page, 'hall')).toBe(true);
+  await expect.poll(() => doorOpen(page, 'hall')).toBe(true);
   await expect(page.locator('#caption')).toHaveText('The hall door swings open.');
   // A reload keeps it open.
   await step(page, 2.2);

@@ -1,7 +1,7 @@
 // Phase 3: walking that feels good on a phone. Tap where you want to go (the default), or a floating stick.
 // These walk real routes with touch events, not the test hooks.
 import { expect, test } from '@playwright/test';
-import { begin, H, open, P, S, step, T, tapFloor, touchDrag, touchTap, walkUntilArrived } from './helpers';
+import { begin, H, open, P, S, step, tapFloor, touchDrag, touchTap, walkUntilArrived } from './helpers';
 
 // The kitchen table and its chairs, in three.js coordinates (x east, z south).
 const TABLE = { x0: -0.85, x1: 0.35, z0: 0.13, z1: 0.97 };
@@ -9,8 +9,62 @@ const CHAIR_S = { x0: -0.73, x1: -0.27, z0: 0.92, z1: 1.38 };
 const outside = (p: [number, number], b: typeof TABLE, r = 0.24) =>
   p[0] < b.x0 - r || p[0] > b.x1 + r || p[1] < b.z0 - r || p[1] > b.z1 + r;
 
+test('drag right turns left and drag up looks down, tracking the touched object', async ({ page, isMobile }) => {
+  await open(page);
+  await begin(page);
+  await H(page, (h) => { h.place(1.2, 0.1, 0); h.lookAtThing('photo'); h.step(0.05); });
+  const start = await P(page);
+  const at = (await H(page, (h) => h.screenPos('photo')))!;
+  const dx = 75, dy = -60;
+  if (isMobile) {
+    await touchDrag(page, [at.x, at.y], [at.x + dx, at.y + dy]);
+  } else {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + dx, at.y + dy, { steps: 8 });
+    await page.mouse.up();
+  }
+  const end = await P(page);
+  expect(end.yaw).toBeGreaterThan(start.yaw);
+  expect(end.pitch).toBeLessThan(start.pitch);
+  await step(page, 0.5);
+  const shifted = (await H(page, (h) => h.screenPos('photo')))!;
+  expect(Math.abs(shifted.x - at.x - dx)).toBeLessThan(10);
+  expect(Math.abs(shifted.y - at.y - dy)).toBeLessThan(10);
+  expect((await P(page)).yaw).toBeCloseTo(end.yaw, 5);
+  expect((await P(page)).pitch).toBeCloseTo(end.pitch, 5);
+});
+
+test('reduced motion stops manual walking as soon as the key lifts', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await begin(page);
+  expect((await H(page, (h) => h.settings)).reducedMotion).toBe(true);
+  await H(page, (h) => h.place(0.9, 1.4, 0));
+  await page.keyboard.down('w');
+  await step(page, 0.25);
+  await page.keyboard.up('w');
+  const stopped = await P(page);
+  expect(stopped.z).toBeLessThan(1.15);
+  await step(page, 0.5);
+  expect((await P(page)).z).toBeCloseTo(stopped.z, 5);
+});
+
 test.describe('phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'touch controls');
+
+  test('a tap on the ceiling answers where you tapped and leaves you standing still', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    // The ceiling above the kitchen window in the opening portrait view.
+    const before = await P(page);
+    await touchTap(page, 273, 211);
+    await expect(page.locator('.ripple')).toBeVisible();
+    expect((await P(page)).onRoute).toBe(false);
+    await step(page, 1);
+    expect((await P(page)).x).toBe(before.x);
+    expect((await P(page)).z).toBe(before.z);
+  });
 
   test('tap the floor across the kitchen: you walk round the table and the chair to it', async ({ page }) => {
     await open(page);
@@ -24,6 +78,8 @@ test.describe('phone', () => {
     const track = await walkUntilArrived(page);
     const end = await P(page);
     expect(end.onRoute).toBe(false);
+    expect(end.yaw).toBeCloseTo(-Math.PI / 2, 5);
+    expect(end.pitch).toBeCloseTo(-0.05, 5);
     expect(Math.hypot(end.x - 1.3, end.z - 1.2)).toBeLessThan(0.3);
     for (const p of track) {
       expect(outside(p, TABLE)).toBe(true);
@@ -35,7 +91,7 @@ test.describe('phone', () => {
     expect(track.length * 0.1).toBeLessThan(8);
   });
 
-  test('tap something that glints from across the room: you walk up, face it, and look closely', async ({ page }) => {
+  test('tap something that glints from across the room: you can look away on the way and it still opens', async ({ page }) => {
     await open(page);
     await begin(page);
     await H(page, (h) => { h.place(1.2, 1.3, 0); h.lookAtThing('mug'); h.step(0.05); });
@@ -44,13 +100,16 @@ test.describe('phone', () => {
     await touchTap(page, at!.x, at!.y);
     expect((await P(page)).onRoute).toBe(true);
     await expect(page.locator('#inspect')).toBeHidden(); // not yet: it's too far to look closely
+    await touchDrag(page, [190, 410], [260, 370], { steps: 2 });
+    const looking = await P(page);
     await walkUntilArrived(page);
     await expect(page.locator('#inspect')).toBeVisible();
     await expect(page.locator('#inspect')).toContainText('SPARROW');
     await page.keyboard.press('Escape');
-    // You stopped within reach, facing it.
+    // Opening and closing the object preserves the angle you chose.
     await step(page, 0.3);
-    expect(await T(page)).toBe('mug');
+    expect((await P(page)).yaw).toBeCloseTo(looking.yaw, 5);
+    expect((await P(page)).pitch).toBeCloseTo(looking.pitch, 5);
     expect((await S(page)).finds).toContain('mug');
   });
 
@@ -69,7 +128,8 @@ test.describe('phone', () => {
     await H(page, (h) => { h.place(-1.2, 1.1, 0); h.step(0.05); });
     await tapFloor(page, -1.4, -0.6);
     await step(page, 0.3);
-    await touchDrag(page, [300, 400], [200, 400]);
+    // Finish the gesture before this short walk can arrive, even with software rendering.
+    await touchDrag(page, [300, 400], [200, 400], { steps: 2 });
     expect((await P(page)).onRoute).toBe(true);
     await walkUntilArrived(page);
     p = await P(page);
@@ -155,6 +215,21 @@ test.describe('phone', () => {
 
 test.describe('desktop', () => {
   test.skip(({ isMobile }) => !!isMobile, 'keyboard');
+
+  test('a locked mouse turns towards its movement', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await page.mouse.click(320, 180);
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('scene');
+    // Sample just this event, so the browser's pointer-lock recenter cannot land between reads.
+    const { before, after } = await H(page, (h) => {
+      const before = h.player;
+      window.dispatchEvent(new MouseEvent('mousemove', { movementX: 30, movementY: -25 }));
+      return { before, after: h.player };
+    });
+    expect(after.yaw).toBeLessThan(before.yaw);
+    expect(after.pitch).toBeGreaterThan(before.pitch);
+  });
 
   test('keys ease up to an indoor pace and ease to a stop; walls are slid along, not stuck to', async ({ page }) => {
     await open(page);
