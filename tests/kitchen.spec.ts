@@ -38,7 +38,7 @@ test('reading the card: target label, inspect, close with Escape', async ({ page
   await page.keyboard.press('Escape');
   await expect(page.locator('#inspect')).toBeHidden();
   expect((await S(page)).readCard).toBe(true);
-  expect((await P(page)).enabled).toBe(true);
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
 });
 
 test('the photo changes only while out of sight; looking closely is how you notice, with no caption', async ({ page }) => {

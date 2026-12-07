@@ -63,8 +63,14 @@ export async function faceThing(page: Page, x: number, z: number, id: string) {
   }, [x, z, id] as const);
 }
 
+/** Wait until play has resumed (a dialog's close event arrives asynchronously). */
+export const playing = (page: Page) => expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+
 /** Advance game time without waiting for frames. */
-export const step = (page: Page, seconds: number) => H(page, (h, s) => h.step(s), seconds);
+export async function step(page: Page, seconds: number) {
+  await playing(page);
+  await H(page, (h, s) => h.step(s), seconds);
+}
 
 /** Bring Val to the fence without waiting for her walk. */
 export async function valArrives(page: Page) {
@@ -75,8 +81,10 @@ export async function valArrives(page: Page) {
 export const S = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.state);
 export const P = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.player);
 export const T = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.target);
-export const turn = (page: Page, rad: number) =>
-  page.evaluate((r) => { const h = (window as unknown as { __standin: Hook }).__standin; h.turn(r); h.step(0.05); }, rad);
+export async function turn(page: Page, rad: number) {
+  await playing(page);
+  await page.evaluate((r) => { const h = (window as unknown as { __standin: Hook }).__standin; h.turn(r); h.step(0.05); }, rad);
+}
 
 /** A one-finger touch drag on the canvas (Playwright has no touch drag), optionally held at the end. */
 export async function touchDrag(page: Page, from: [number, number], to: [number, number], { steps = 12, holdMs = 0, id = 7 } = {}) {
