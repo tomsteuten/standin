@@ -99,7 +99,12 @@ The player character has no name and no visible body. Otherwhere appears only as
 
 ## Mechanics
 
-- **Walk and look**, first person. Desktop: click to look (pointer lock, or drag), WASD or arrow keys, click or E to look closely. Phone (phase 3, after the owner found moving "difficult and irritating"): **tap where you want to go** and you walk there along a path, round furniture and through doorways, with a small ring where you're headed; tap something that glints from further away and it opens when you reach it. A drag anywhere looks. Settings offer **a stick** instead: a thumb down anywhere in the lower left walks (up and down) and turns (sideways), with a dead zone so a resting thumb doesn't drift. A tapped walk travels at up to 1.55 m/s and slows at the destination. Drag the world to look and lift to stop. Walking keeps the angle you chose, and **Level** brings the horizon back.
+- **Look, and go where it matters: standing points** (v0.5, after v0.4 on the owner's Android phone: a tap on the kitchen window walked them out the back door, because any surface you could see, even through a window, was a place to walk to). Desktop: click to look (pointer lock, or drag), WASD or arrow keys, click or E to look closely; a room's name in a doorway can be clicked or reached with Tab. Phone: **drag to look around**. Each room has two or three places to stand, each framed for a portrait phone; the others in the room show as soft circles on the floor. You move only by a clear choice:
+  - **Tap something that glints**, here or seen through a doorway: a ring shows where you'll stand, its name shows where you tapped, and you glide there, turn to it, and look closely.
+  - **Tap a soft circle** (or the floor near one) to stand there.
+  - **Tap a room's name in a doorway** (*Hall*, *Lounge*, *Bedroom*, *Laundry*, *Back yard*, *Kitchen*, *Verandah*), or the room you can see through it, to go through. Rooms with a shut door show no name.
+  - **Anything else** (a window, a wall, the bench, the garden beyond the glass) ripples where you tapped and never moves you. The kitchen window answers with Val's scene while she's calling.
+  A drag while you glide keeps your view, and you arrive still looking where you chose. Otherwise you arrive facing the place's view, or the thing. With reduced motion the trip is a cut after the ring shows. Settings still offer **a stick** instead of tapping: a thumb down in the lower left walks and turns. **Level** brings the horizon back.
 - **Look closely.** Things you can look closely at glint softly when you're near, and show their name under the crosshair. Every one of them matters to the story (roughly a dozen in the whole game). A tap on anything else still gets a small visual response, so the game never feels deaf.
 - **Unseen changes.** A change waits until you've looked at the thing once, then happens only while it's out of view.
 - **Tests.** A person asks; you answer from two or three choices, written in the traveller's world ("The good plates", "Sunday tomatoes"). The right answer is in the house. Wrong answers aren't failures: people cover for you, kindly, and it's remembered.
@@ -125,7 +130,7 @@ The player character has no name and no visible body. Otherwhere appears only as
 
 ## Risks worth watching
 
-- **Phone controls.** The first playtest nearly quit over them (too sensitive, too much pitch). Keep them calm and test every phase on a phone viewport; tap-to-walk is still an option.
+- **Phone controls.** The first playtest nearly quit over them (too sensitive, too much pitch); v0.2 moving was "difficult and irritating"; v0.4 tap-to-walk took a window tap as a trip outside. v0.5 moves between authored standing points. Keep them calm and test every phase on a real phone.
 - **Missed changes.** Every change gets a plain-words notice. Test with three friends after phase 4.
 - **The "harder life"** must stay specific and gentle (a row, a gate, a phone call never made), never melodrama.
 
