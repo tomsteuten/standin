@@ -6,7 +6,13 @@ const EYE = 1.6;
 const RADIUS = 0.25;
 const SPEED = 1.6; // m/s, an unhurried walk
 const TURN_SPEED = 1.9; // rad/s for arrow keys
-const PITCH_LIMIT = 1.25;
+// A house needs little up and down: the first phone playtest kept ending up at the ceiling or floor.
+const PITCH_UP = 0.5;
+const PITCH_DOWN = 0.8;
+const pitchClamp = (p: number) => THREE.MathUtils.clamp(p, -PITCH_DOWN, PITCH_UP);
+const TOUCH_LOOK = 0.003; // rad per pixel (was 0.0055: far too quick on a phone)
+const LEVEL_EASE = 0.8; // per second: walking on a phone eases the view back towards level
+const LEVEL = -0.05;
 const PITCH_SPEED = 1.2; // rad/s for R / F
 
 export interface PlayerOptions {
@@ -60,7 +66,7 @@ export class Player {
     const dz = p.z - this.z;
     this.yaw = this.targetYaw = Math.atan2(-dx, -dz);
     const dist = Math.hypot(dx, dz);
-    this.pitch = this.targetPitch = THREE.MathUtils.clamp(Math.atan2(p.y - EYE, dist), -PITCH_LIMIT, PITCH_LIMIT);
+    this.pitch = this.targetPitch = pitchClamp(Math.atan2(p.y - EYE, dist));
     this.apply(0);
   }
 
@@ -87,7 +93,7 @@ export class Player {
       if (k.has('ArrowRight')) this.targetYaw -= TURN_SPEED * dt;
       // Look up and down from the keyboard (R / F, or Page Up / Page Down).
       const up = (k.has('KeyR') || k.has('PageUp') ? 1 : 0) - (k.has('KeyF') || k.has('PageDown') ? 1 : 0);
-      if (up) this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + up * PITCH_SPEED * dt, -PITCH_LIMIT, PITCH_LIMIT);
+      if (up) this.targetPitch = pitchClamp(this.targetPitch + up * PITCH_SPEED * dt);
       if (this.stick.id !== -1) {
         f += -this.stick.dy;
         s += this.stick.dx;
@@ -101,6 +107,10 @@ export class Player {
         const vz = (-cos * f - sin * s) * SPEED * dt;
         this.move(vx, vz);
         this.bob += dt * 7 * Math.min(1, len);
+        // On a phone, walking with the stick (and not looking) drifts the view back to level.
+        if (this.stick.id !== -1 && this.look.id === -1) {
+          this.targetPitch += (LEVEL - this.targetPitch) * Math.min(1, dt * LEVEL_EASE);
+        }
       }
     }
     this.apply(dt);
@@ -149,7 +159,7 @@ export class Player {
 
   private turn(dx: number, dy: number, scale: number): void {
     this.targetYaw -= dx * scale;
-    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch - dy * scale, -PITCH_LIMIT, PITCH_LIMIT);
+    this.targetPitch = pitchClamp(this.targetPitch - dy * scale);
     this.yaw = this.targetYaw;
     this.pitch = this.targetPitch;
   }
@@ -201,6 +211,7 @@ export class Player {
           this.stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0 };
           this.stickEl.style.left = `${t.clientX}px`;
           this.stickEl.style.top = `${t.clientY}px`;
+          this.stickEl.classList.remove('rest');
           this.stickEl.classList.add('on');
           this.knobEl.style.transform = 'translate(-50%, -50%)';
         } else if (this.look.id === -1) {
@@ -227,7 +238,7 @@ export class Player {
           this.look.x = t.clientX;
           this.look.y = t.clientY;
           this.look.moved += Math.abs(dx) + Math.abs(dy);
-          this.turn(dx, dy, 0.0055);
+          this.turn(dx, dy, TOUCH_LOOK);
         }
       }
     }, { passive: false });
@@ -237,6 +248,7 @@ export class Player {
           if (Math.hypot(this.stick.dx, this.stick.dy) < 0.12) this.opts.onTap(t.clientX, t.clientY);
           this.stick.id = -1;
           this.stickEl.classList.remove('on');
+          this.restStick();
         } else if (t.identifier === this.look.id) {
           if (this.look.moved < 10) this.opts.onTap(t.clientX, t.clientY);
           this.look.id = -1;
@@ -247,11 +259,21 @@ export class Player {
     c.addEventListener('touchcancel', end);
   }
 
+  /** On a touch screen the stick rests, faintly, bottom left, so the walking side is obvious. */
+  restStick(): void {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    this.stickEl.style.left = `max(84px, calc(env(safe-area-inset-left) + 84px))`;
+    this.stickEl.style.top = `calc(100% - max(120px, calc(env(safe-area-inset-bottom) + 120px)))`;
+    this.knobEl.style.transform = 'translate(-50%, -50%)';
+    this.stickEl.classList.add('rest');
+  }
+
   releaseInput(): void {
     this.keys.clear();
     this.stick.id = -1;
     this.look.id = -1;
     this.stickEl.classList.remove('on');
+    this.restStick();
     if (this.locked) document.exitPointerLock();
   }
 }

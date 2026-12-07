@@ -1,62 +1,50 @@
-# Next: phase 2, the first three minutes
+# Next: phase 3, the first three minutes (then a playtest)
 
-*Handover written 7 December 2026, after v0.1.0 and the first phone playtest (`docs/playtests.md`). Prompt to start: **"Do phase 2 and merge."***
+*Handover updated 7 December 2026, after v0.2.0. Prompt to start: **"Do phase 3 and merge."***
 
 ## Where things stand
 
-- v0.1.0 is live at https://tomsteuten.github.io/standin/. It's a baked kitchen, the fridge photo that changes while unseen, the Otherwhere card and the hall door. Tests pass at desktop and phone 390×844. The first load is 364 KB.
-- The pipeline works end to end: `tools/blender/*.py` → bake (about 4 min for the kitchen, Blender 4.0 with no denoiser) → `npm run assets` → `public/`. `docs/img/phase1-*.png` shows the current look.
-- The playtest said the premise and tone are right, and the first three minutes on a phone lose people. That's this phase.
+- v0.2.0 is the **whole day as a greybox**: the baked kitchen, plus every other room, the yard, the front and your own gate in flat shading (`tools/blender/house.py`). All four beats and both endings play end to end. People are text, with a sunhat for Val and a silhouette for Dad. `?beat=N` opens any beat. The full script is in `docs/design.md`.
+- The owner asked for the greybox day in the same session that the first phone playtest (`docs/playtests.md`) was written up. So phase 2 became the greybox, and it took the playtest's cheapest fixes along:
+  - touch look is about half as quick (0.003 rad/px);
+  - pitch is held to 0.5 up and 0.8 down, and walking with the stick eases the view back to level;
+  - the stick rests, faintly, bottom left;
+  - a tap on nothing gives a fading ring;
+  - the canvas label matches the device;
+  - an unseen change is noticed silently at a glance. The caption only comes if the player keeps looking for 3 s, and looking closely at the thing tells it in the card instead.
+- Val already arrives early: she calls about 4 s after the photo is noticed, or 40 s after the card.
 
-## The goal
+## The goal (unchanged from the playtest)
 
 A sceptical first-time player on an Android phone, in portrait, should:
-1. never fight the camera;
+1. never fight the camera (partly done; check it on a real phone);
 2. know within a minute what they're doing there, and want to;
-3. be able to tell what's worth tapping, and never feel a tap was ignored;
-4. **catch the photo change themselves**;
-5. meet a person in the first minute or two, which raises the question the game is about: *will anyone notice?*
+3. be able to tell what's worth tapping, and never feel a tap was ignored (the ring is done; glints aren't);
+4. **catch the photo change themselves** (the caption now waits; the photo is still small);
+5. meet a person in the first minute or two (Val, already; tune the timing).
 
-**No new rooms this phase.** The whole house becomes phase 3. Stay in the kitchen (and what you can see or hear from it). Change the kitchen script freely if it helps.
+## Still to do
 
-## Suggested approach
-
-These are starting points from the playtest and from the previous session. If you find something better while playing it, do that, and say why in the report.
-
-**Controls (the main quit reason)**
-- Lower touch look sensitivity a lot (it's `0.0055` rad/px now; try about half), and clamp pitch much tighter (it's ±1.25 rad; something like ±0.6 feels right for a house). Consider easing pitch back towards level while walking.
-- Make the zones obvious and stable: a visible resting stick bottom-left, look anywhere else, and a touch that starts in a zone stays in it.
-- A small "reset view" button. Instructions and the canvas `aria-label` that match the device (no WASD on touch).
-- Check the portrait field of view too: it's narrow, and landscape is much better.
-
-**A reason to look around, from the story.** The playtest suggested a visible "0/3" goal. I'd frame it in the fiction, so it carries the question: for example, the Otherwhere card or a line on arrival says *learn three things about them before anyone needs you*, with a quiet count. Good candidates are things that pay off straight away:
-- the **mug** with the traveller's nickname ("Sparrow");
-- the **calendar** ("Dad. 6. The good plates.");
-- the **fridge photo**;
-- the **shopping list** in their handwriting.
-
-Each must matter later (see `docs/design.md`).
-
-**Taps never feel dead.** Things that matter can glint or highlight softly when nearby and in view. A tap on nothing gives a small touch ripple, so the game is clearly listening. Don't make every object interactive to fix this. If something is interactive, it carries story.
-
-**The change, noticed, not announced**
-- Make the photo bigger and put it where the player looks naturally. The change has to be readable from a normal distance on a phone.
-- Keep the caption only as a late fallback, for a player who has looked at the photo for a while without noticing.
-- Never let a panel pop up over something the player is about to tap. The end-of-slice panel should come after the player has seen the change, at a calm moment.
-
-**A person in the first minute.** The strongest candidate is **Val**, next door. She calls "Morning, Sparrow!" over the side fence through the open window, a sunhat bobbing past behind the fence. She asks one small thing only the traveller would know, and you pick a reply from two or three, ideally answerable from the mug or calendar. This is beat 1's test from the design, arriving early. Other options are the phone ringing or a knock. Pick whichever makes the first minute feel alive and raises "will anyone notice?". Voice lines can be text with captions for now (owner can record later; write the lines into `docs/asset-prompts.md`).
-
-## Done looks like
-
-- A scripted phone playthrough (390×844) where the view never ends up at the ceiling or floor, every tap gives feedback, and the change is visible in a screenshot at normal fridge distance.
-- Playwright tests for the new behaviour in both projects. The existing tests may be rewritten where the design changed.
-- `npm run shots` reviewed at desktop 1280 and phone 390, with a few attached in the report.
-- The version bumped to 0.2.0, then the PR merged.
-- **A short "what to watch for" list for the next human playtest**, so the owner can ask three friends to play silently, then explain it in two sentences.
+- **A reason to look around, from the story.** The card or an arrival line says *learn a few things about them before anyone needs you*, with a quiet count. The mug, the calendar, the photo and the list all pay off later (Val's test, Dad's call). The wording goes in `docs/design.md` first.
+- **Glints.** Things worth looking at closely glint softly when near and in view. Keep it still under reduced motion.
+- **A bigger fridge photo.** Make the change readable in a phone screenshot at normal fridge distance. This needs `kitchen.py` and a re-bake (about 4 minutes; preview first with `-- --preview`).
+- **A reset-view button**, if the real phone still loses the view.
+- **Portrait field of view.** Check it, since it's narrow.
+- **Then the human playtest of the whole day.** Three friends on their phones, silent, then "explain it in two sentences". Watch for:
+  - the camera: do they stop fighting it within a minute?
+  - do they find the card, and does the hall door opening read as "go on"?
+  - do they catch the photo change before the caption?
+  - do they answer Val from the mug (the nest), or guess?
+  - do they find the phone when it rings (the sound is generated, and the caption repeats every 20 s)?
+  - the evening: does "Night, Possum." land?
+  - which ending do they pick, and why?
+  - do they say "the house is changing" or "it's a bug"?
 
 ## Known fragile bits
 
-- **Bakes take about 4 minutes.** Script and preview first (`blender -b -P tools/blender/kitchen.py -- --preview`), and bake once you're happy.
+- **Bakes take about 4 minutes.** Script and preview first (`blender -b -P tools/blender/kitchen.py -- --preview`), and bake once you're happy. `house.py` isn't baked; it runs in seconds.
+- **The kitchen's hall-side wall** is baked with the old outside light, so it looks bluish-grey next to the greybox hall. Fix it when the house is baked (phase 4).
 - **Blender textures:** set the colour space before writing pixels (see `lib.tonemap_save`). Swapped textures need `flipY = false`. `scripts/assets.mjs` keeps UVs on `SWAP_` meshes.
-- **Touch in tests:** use `page.touchscreen.tap` and the `window.__standin` hooks; drags need `touchstart/move/end` dispatched on the canvas.
-- **Save format:** if `State` changes, bump `SAVE_VERSION` and the storage key.
+- **Touch in tests:** use `page.touchscreen.tap` and the `window.__standin` hooks. For drags, dispatch `TouchEvent`s on the canvas (see `drag()` in `tests/controls.spec.ts`).
+- **Tests and `?beat=N`:** a reload of a `?beat=` URL reopens the beat by design. Reload with `page.goto('./')`.
+- **Save format:** if `State` changes, bump `SAVE_VERSION` and the storage key (now `standin.save.v2`).

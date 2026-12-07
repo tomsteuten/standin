@@ -43,6 +43,7 @@ const CHANGE_GATE: Record<ChangeId, (s: State) => boolean> = {
 };
 const UNSEEN_SECONDS = 1.2; // out of sight this long, and it changes
 const LOOK_SECONDS = 0.6; // looked at directly this long counts as seeing it
+const TELL_SECONDS = 3; // still looking at a changed thing after this long: say it in words (the fallback)
 const LOOK_DISTANCE = 4.5;
 const LOOK_DOT = 0.94;
 
@@ -52,6 +53,8 @@ export class Story {
   private said = { valWaiting: false, sitHint: false, hallDoor: false, hallPending: false };
   private unseen = {} as Record<ChangeId, number>;
   private watch = {} as Record<ChangeId, number>;
+  /** Changes seen but not yet put into words: the caption waits, so the player can catch it first. */
+  private untold = new Map<ChangeId, number>();
   private centres = new Map<string, THREE.Vector3>();
   private frustum = new THREE.Frustum();
   private projView = new THREE.Matrix4();
@@ -68,6 +71,7 @@ export class Story {
     this.t = { sinceCard: 0, sinceNotice: 0, valWait: 0, beat: 0, ringCaption: 0, afterCall: 0, wander: 0 };
     this.said = { valWaiting: false, sitHint: false, hallDoor: false, hallPending: false };
     for (const id of CHANGE_IDS) { this.unseen[id] = 0; this.watch[id] = 0; }
+    this.untold.clear();
   }
 
   // ------------------------------------------------------------------ the world follows the state
@@ -174,7 +178,7 @@ export class Story {
         return;
       case 'photo': case 'mug': case 'list': case 'radio': case 'lamp': case 'loungephoto':
         if (s.changed[id]) {
-          this.notice(id);
+          this.notice(id, false); // the closer look says it
           await this.show(`${id}_changed`);
         } else {
           s.seen[id] = true;
@@ -542,17 +546,26 @@ export class Story {
         }
       } else if (!s.noticed[id]) {
         this.watch[id] = looking ? this.watch[id] + dt : 0;
-        if (this.watch[id] > LOOK_SECONDS) this.notice(id);
+        if (this.watch[id] > LOOK_SECONDS) this.notice(id, true);
+      } else if (this.untold.has(id) && looking) {
+        const t = this.untold.get(id)! + dt;
+        this.untold.set(id, t);
+        if (t > TELL_SECONDS) {
+          this.untold.delete(id);
+          ui.caption(NOTICES[id]);
+        }
       }
     }
   }
 
-  private notice(id: ChangeId) {
+  /** Seen after it changed. The words come later, and only if the player keeps looking (see TELL_SECONDS). */
+  private notice(id: ChangeId, tellLater: boolean) {
     const s = this.s;
     if (s.noticed[id]) return;
     s.noticed[id] = true;
     this.save();
-    ui.caption(NOTICES[id]);
+    if (tellLater) this.untold.set(id, 0);
+    else this.untold.delete(id);
   }
 }
 

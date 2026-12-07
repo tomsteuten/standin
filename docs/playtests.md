@@ -23,3 +23,5 @@ A live seven-minute session on a phone, played as a bored, sceptical first-time 
 **Comprehension:** they recalled the change correctly. They named no people, which is expected: there are none in the slice yet.
 
 **What we took from it** (see `docs/next.md`): the next phase fixes the first three minutes on a phone before any new rooms are built. Calm controls, a reason to look around that comes from the story, things that matter looking like they matter, a change the player catches themselves, and a person in the first minute.
+
+*Follow-up:* v0.2.0 (the greybox day) took the cheapest fixes along: calmer touch look, tighter pitch, a resting stick, a ring for taps on nothing, and change captions only as a late fallback. The rest of the list is phase 3 (`docs/next.md`).

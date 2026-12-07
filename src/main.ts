@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { CARDS, HINTS, OPENING, UI } from './content';
+import { CARDS, HINTS, OPENING, SCENE_LABEL, UI } from './content';
 import { Player } from './player';
 import { startSound, setSound, ring } from './sound';
 import { atBeat, clearSave, fresh, loadSettings, restore, save, saveSettings, type State } from './state';
@@ -147,6 +147,8 @@ function startGame() {
   player.enabled = true;
   const touch = matchMedia('(pointer: coarse)').matches;
   ui.toast(touch ? HINTS.touch : HINTS.desktop, 7000);
+  canvas.setAttribute('aria-label', touch ? SCENE_LABEL.touch : SCENE_LABEL.desktop);
+  player.restStick();
   resize(); // shows the "turn sideways" hint once, on a portrait phone
   canvas.focus();
   void story.start();
@@ -189,6 +191,17 @@ function tapAt(x: number, y: number) {
   if (ui.busy()) return;
   const id = pick(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1));
   if (id) void story.interact(id);
+  else ripple(x, y);
+}
+
+/** A tap on nothing still answers: a small ring where the finger was. */
+function ripple(x: number, y: number) {
+  const r = document.createElement('span');
+  r.className = settings.reducedMotion ? 'ripple still' : 'ripple';
+  r.style.left = `${x}px`;
+  r.style.top = `${y}px`;
+  document.body.append(r);
+  setTimeout(() => r.remove(), 600);
 }
 
 $('target').addEventListener('click', () => target && void story.interact(target));

@@ -10,7 +10,7 @@ async function morning(page: Page) {
   await turn(page, Math.PI);
   await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
   await faceThing(page, ...SPOT.photo, 'photo');
-  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
+  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.', { timeout: 8000 });
 }
 
 test('?beat=N opens each beat with its time card', async ({ page }) => {
@@ -163,7 +163,7 @@ test('the house settles: the mug, the lamp and the shelf photo change out of sig
   await turn(page, Math.PI);
   await expect.poll(async () => (await S(page)).changed.mug, { timeout: 5000 }).toBe(true);
   await faceThing(page, ...SPOT.mug, 'mug');
-  await expect(page.locator('#caption')).toHaveText('The name on the mug has changed.');
+  await expect(page.locator('#caption')).toHaveText('The name on the mug has changed.', { timeout: 8000 });
   // Evening: look at the lamp, then stand in the hall facing it. The wall hides it, so it changes.
   await page.goto('./?beat=3');
   await page.waitForSelector('body[data-ready="1"]');
@@ -175,7 +175,7 @@ test('the house settles: the mug, the lamp and the shelf photo change out of sig
   await place(page, -2.9, 0.5, Math.PI / 2); // in the hall, facing west, at the bedroom wall
   await expect.poll(async () => (await S(page)).changed.lamp, { timeout: 5000 }).toBe(true);
   await faceThing(page, ...SPOT.lamp, 'lamp');
-  await expect(page.locator('#caption')).toHaveText('The lamp’s on in the bedroom.');
+  await expect(page.locator('#caption')).toHaveText('The lamp’s on in the bedroom.', { timeout: 8000 });
   await use(page, 'loungephoto');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);

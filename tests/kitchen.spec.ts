@@ -55,7 +55,7 @@ test('the photo waits for the card, changes only out of sight, and is noticed in
   await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
   // Look back: the notice.
   await faceThing(page, ...SPOT.photo, 'photo');
-  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
+  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.', { timeout: 8000 });
   await page.locator('#target').click();
   await expect(page.locator('#inspect')).toContainText('The gate is open now');
 });

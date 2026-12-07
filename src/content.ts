@@ -396,6 +396,12 @@ export const HINTS = {
   touch: 'Drag on the left to walk · drag on the right to look · tap things to look closely',
 };
 
+/** The scene's label for screen readers, matched to the device. */
+export const SCENE_LABEL = {
+  desktop: 'No. 17. Walk with W A S D or the arrow keys, look up and down with R and F, and press E to look closely at things.',
+  touch: 'No. 17. Drag on the left to walk, drag on the right to look, and tap things to look closely.',
+};
+
 export const UI = {
   close: 'Back',
   next: 'Next',
