@@ -245,7 +245,11 @@ $('set-motion-label').textContent = UI.motion;
 const clock = new THREE.Clock();
 let saveTimer = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const real = clock.getDelta();
+  // Movement takes small steps (no walking through walls after a stall). The story keeps real time,
+  // even on a slow phone, so Val and the phone arrive when the words say; a long stall (a hidden tab) still counts as 1 s.
+  const dt = Math.min(real, 0.1);
+  const storyDt = Math.min(real, 1);
   player.colliders = world.colliders;
   player.update(dt);
   player.camera.updateMatrixWorld();
@@ -256,8 +260,8 @@ function frame() {
     t.hidden = !target;
     if (target) t.textContent = story.label(target);
     $('crosshair').classList.toggle('on', !!target);
-    story.tick(dt);
-    saveTimer += dt;
+    story.tick(storyDt);
+    saveTimer += storyDt;
     if (saveTimer > 2) {
       saveTimer = 0;
       state.pos = [player.x, player.z];

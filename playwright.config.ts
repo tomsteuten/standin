@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: 'tests',
   timeout: 60_000,
   fullyParallel: false,
-  workers: 2,
+  workers: process.env.CI ? 1 : 2, // swiftshader on a small CI runner: one browser at a time
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4173/standin/', trace: 'off', launchOptions: swiftshader },
   webServer: {
