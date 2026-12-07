@@ -29,7 +29,7 @@ def build(gate_open, bag, out):
     grass = lib.mat("grass", "#7b9a4e", 0.9)
     path = lib.mat("path", "#c9b8a0", 0.9)
     dark = lib.mat("dark", "#3a3430", 0.6)
-    bagm = lib.mat("bag", "#c0583a", 0.7)
+    bagm = lib.mat("bag", "#c8402c", 0.7)
     lib.box("ground", -12, -6, -0.05, 12, 14, 0, grass)
     lib.box("path", -0.5, -6, 0, 0.5, 4.0, 0.01, path)
     # house front
@@ -73,8 +73,10 @@ def build(gate_open, bag, out):
         g.location.x += 0.52
     pivot.rotation_euler = (0, 0, math.radians(-100 if gate_open else 0))
     if bag:
-        lib.box("bag", -0.55, 2.02, 0.18, 0.25, 2.4, 0.62, bagm, 0.08)
-        lib.box("strap", -0.2, 2.18, 0.62, -0.05, 2.25, 0.76, dark)
+        # Big and red on purpose: the change has to read from a few steps away on a phone.
+        # On the verandah beside the door, above the line of the pickets.
+        lib.box("bag", 0.65, 2.5, 0.35, 2.05, 3.3, 1.15, bagm, 0.14)
+        lib.box("strap", 1.15, 2.85, 1.15, 1.55, 2.95, 1.42, dark)
     lib.world("#9fc3e6", 0.9)
     lib.sun_towards((-0.4, 0.6, -0.55), 3.5, "#fff1d8", 3)
     lib.render_preview(out, (0.8, -4.6, 2.3), (0, 2.6, 1.0), res=(W, H), samples=40, lens=32)

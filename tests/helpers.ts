@@ -1,13 +1,32 @@
 import { expect, type Page } from '@playwright/test';
 
 export type Hook = {
-  state: Record<string, unknown> & { photoChanged: boolean; noticedPhoto: boolean; sawPhoto: boolean; readCard: boolean };
-  player: { x: number; z: number; yaw: number; enabled: boolean };
+  state: Record<string, unknown> & {
+    photoChanged: boolean; noticedPhoto: boolean; sawPhoto: boolean; readCard: boolean;
+    finds: string[]; valAnswer: string | null;
+  };
+  player: { x: number; z: number; yaw: number; pitch: number; enabled: boolean };
   target: string | null;
+  val: string;
+  glints: string[];
+  playTime: number;
+  valArrives(): void;
+  screenPos(id: string): { x: number; y: number } | null;
   lookAtThing(id: string): boolean;
   place(x: number, z: number, yaw: number): void;
   turn(rad: number): void;
+  inspect(id: string): void;
+  step(seconds: number): void;
 };
+
+// Where to stand to see each thing (three.js coordinates: x east, z south).
+export const NEAR_PHOTO: [number, number] = [1.2, 0.1];
+export const FRIDGE_VIEW: [number, number] = [0.7, 0.2]; // a normal few steps back
+export const NEAR_CARD: [number, number] = [0.7, 0.9];
+export const NEAR_MUG: [number, number] = [-0.9, -0.5];
+export const NEAR_CALENDAR: [number, number] = [-1.2, 0.6];
+export const NEAR_LIST: [number, number] = [1.4, -0.1];
+export const AT_WINDOW: [number, number] = [0.1, 0.4];
 
 export async function open(page: Page, { fresh = true } = {}) {
   const errors: string[] = [];
@@ -27,8 +46,12 @@ export async function begin(page: Page) {
   await expect(page.locator('#btn-sound')).toBeVisible();
 }
 
-export const hook = <T>(page: Page, fn: (h: Hook) => T) =>
-  page.evaluate(fn as unknown as (arg: unknown) => T, undefined as unknown).catch(() => undefined) as Promise<T>;
+/** Run a function against the game's test hooks. */
+export const H = <T, A = undefined>(page: Page, fn: (h: Hook, arg: A) => T, arg?: A) =>
+  page.evaluate(([src, a]) => {
+    const f = new Function('h', 'a', `return (${src})(h, a)`) as (h: unknown, a: unknown) => T;
+    return f((window as unknown as { __standin: Hook }).__standin, a);
+  }, [fn.toString(), arg] as const);
 
 /** Stand somewhere and face a thing (avoids flaky mouse-look in tests). */
 export async function faceThing(page: Page, x: number, z: number, id: string) {
@@ -36,12 +59,50 @@ export async function faceThing(page: Page, x: number, z: number, id: string) {
     const h = (window as unknown as { __standin: Hook }).__standin;
     h.place(x as number, z as number, 0);
     h.lookAtThing(id as string);
+    h.step(0.05);
   }, [x, z, id] as const);
-  await page.waitForTimeout(150);
+}
+
+/** Wait until play has resumed (a dialog's close event arrives asynchronously). */
+export const playing = (page: Page) => expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+
+/** Advance game time without waiting for frames. */
+export async function step(page: Page, seconds: number) {
+  await playing(page);
+  await H(page, (h, s) => h.step(s), seconds);
+}
+
+/** Bring Val to the fence without waiting for her walk. */
+export async function valArrives(page: Page) {
+  await H(page, (h) => { h.playTime = 45; h.valArrives(); h.step(0.2); });
+  await expect.poll(() => H(page, (h) => h.val)).toBe('waiting');
 }
 
 export const S = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.state);
 export const P = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.player);
 export const T = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.target);
-export const turn = (page: Page, rad: number) =>
-  page.evaluate((r) => (window as unknown as { __standin: Hook }).__standin.turn(r), rad);
+export async function turn(page: Page, rad: number) {
+  await playing(page);
+  await page.evaluate((r) => { const h = (window as unknown as { __standin: Hook }).__standin; h.turn(r); h.step(0.05); }, rad);
+}
+
+/** A one-finger touch drag on the canvas (Playwright has no touch drag), optionally held at the end. */
+export async function touchDrag(page: Page, from: [number, number], to: [number, number], { steps = 12, holdMs = 0, id = 7 } = {}) {
+  await page.evaluate(async ({ from, to, steps, holdMs, id }) => {
+    const c = document.getElementById('scene')!;
+    const fire = (type: string, x: number, y: number) => {
+      const t = new Touch({ identifier: id, target: c, clientX: x, clientY: y });
+      c.dispatchEvent(new TouchEvent(type, {
+        touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true,
+      }));
+    };
+    fire('touchstart', from[0], from[1]);
+    for (let i = 1; i <= steps; i++) {
+      fire('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    // Hold in game time, not wall time: CI draws only a few frames a second.
+    if (holdMs) (window as unknown as { __standin: { step(s: number): void } }).__standin.step(holdMs / 1000);
+    fire('touchend', to[0], to[1]);
+  }, { from, to, steps, holdMs, id });
+}

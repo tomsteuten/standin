@@ -1,23 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { begin, faceThing, open, P, S, T, turn } from './helpers';
+import { begin, faceThing, FRIDGE_VIEW, H, NEAR_CARD, NEAR_PHOTO, open, P, S, step, T, turn, valArrives } from './helpers';
 
-// Where to stand to see each thing (three.js coordinates: x east, z south).
-const NEAR_PHOTO: [number, number] = [1.2, 0.1];
-const NEAR_CARD: [number, number] = [0.7, 0.9];
-
-test('opening card loads the kitchen and starts with no errors', async ({ page }) => {
+test('opening card loads the kitchen and starts with no errors', async ({ page, isMobile }) => {
   const errors = await open(page);
   await expect(page.locator('#opening')).toContainText('Account 0017');
+  await expect(page.locator('#opening')).toContainText('Learn a few things about them before anyone needs you.');
   await expect(page.locator('#begin')).toHaveText('Go in');
   await begin(page);
   await expect(page.locator('#toast')).toBeVisible();
-  // The canvas actually draws something (not a blank clear colour).
-  const lit = await page.evaluate(() => {
-    const c = document.getElementById('scene') as HTMLCanvasElement;
-    const g = c.getContext('webgl2', { preserveDrawingBuffer: true }) as WebGL2RenderingContext | null;
-    return g ? g.drawingBufferWidth > 0 : true;
-  });
-  expect(lit).toBe(true);
+  // Instructions and the canvas's name match the device: no WASD on a phone.
+  const label = await page.locator('#scene').getAttribute('aria-label');
+  if (isMobile) {
+    expect(label).not.toContain('W A S D');
+    await expect(page.locator('#toast')).toContainText('Drag the circle to walk');
+    await expect(page.locator('#stick')).toBeVisible();
+  } else {
+    expect(label).toContain('W A S D');
+    await expect(page.locator('#toast')).toContainText('WASD');
+  }
+  // The goal is on screen from the start.
+  await expect(page.locator('#goal')).toContainText('About them');
+  await expect(page.locator('#goal-count')).toHaveText('0/4');
   expect(errors).toEqual([]);
 });
 
@@ -35,10 +38,10 @@ test('reading the card: target label, inspect, close with Escape', async ({ page
   await page.keyboard.press('Escape');
   await expect(page.locator('#inspect')).toBeHidden();
   expect((await S(page)).readCard).toBe(true);
-  expect((await P(page)).enabled).toBe(true);
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
 });
 
-test('the photo changes only while it is out of sight, and the player is told when they notice', async ({ page }) => {
+test('the photo changes only while out of sight; looking closely is how you notice, with no caption', async ({ page }) => {
   await open(page);
   await begin(page);
   await faceThing(page, ...NEAR_PHOTO, 'photo');
@@ -47,18 +50,71 @@ test('the photo changes only while it is out of sight, and the player is told wh
   await expect(page.locator('#inspect')).toContainText('shut');
   await page.locator('#insp-close').click();
   // Still looking at it: nothing changes.
-  await page.waitForTimeout(1800);
+  await step(page, 1.8);
   expect((await S(page)).photoChanged).toBe(false);
   // Turn away: it changes.
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).photoChanged, { timeout: 5000 }).toBe(true);
-  // Look back: the notice appears, then the end-of-prototype panel.
-  await faceThing(page, ...NEAR_PHOTO, 'photo');
-  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
-  await expect(page.locator('#end')).toBeVisible({ timeout: 10_000 });
-  await page.locator('#end-close').click();
+  await step(page, 1.5);
+  expect((await S(page)).photoChanged).toBe(true);
+  // Look back from a normal distance: no announcement. The player catches it by looking closely.
+  await faceThing(page, ...FRIDGE_VIEW, 'photo');
+  await step(page, 1.5);
+  await expect(page.locator('#caption')).toBeHidden();
+  expect((await S(page)).noticedPhoto).toBe(false);
+  await expect.poll(() => T(page)).toBe('photo');
   await page.locator('#target').click();
   await expect(page.locator('#inspect')).toContainText('The gate is open now');
+  expect((await S(page)).noticedPhoto).toBe(true);
+  await page.locator('#insp-close').click();
+  await expect(page.locator('#caption')).toBeHidden();
+});
+
+test('the caption is only a late fallback, after looking straight at the changed photo for a while', async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await H(page, (h) => h.inspect('photo'));
+  await page.locator('#insp-close').click();
+  await turn(page, Math.PI);
+  await step(page, 1.5);
+  expect((await S(page)).photoChanged).toBe(true);
+  await faceThing(page, ...FRIDGE_VIEW, 'photo');
+  await step(page, 4);
+  await expect(page.locator('#caption')).toBeHidden();
+  await step(page, 3.5);
+  await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.');
+  expect((await S(page)).noticedPhoto).toBe(true);
+});
+
+test('the end-of-prototype panel waits for Val and the photo, then a calm moment', async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await H(page, (h) => h.inspect('photo'));
+  await page.locator('#insp-close').click();
+  await turn(page, Math.PI);
+  await step(page, 1.5);
+  expect((await S(page)).photoChanged).toBe(true);
+  await H(page, (h) => h.inspect('photo'));
+  await page.locator('#insp-close').click();
+  // Noticed, but Val hasn't been yet: no panel.
+  await H(page, (h) => h.place(0, 0.5, Math.PI)); // facing the bare south-east wall
+  await step(page, 4.5);
+  await expect(page.locator('#end')).toBeHidden();
+  await valArrives(page);
+  await H(page, (h) => h.inspect('window'));
+  await page.locator('#talk-choices button').first().click();
+  await page.locator('#talk-choices button').first().click();
+  // Not while something is under the crosshair.
+  await H(page, (h) => { h.place(1.2, 0.1, 0); h.lookAtThing('photo'); });
+  await expect(page.locator('#talk')).toBeHidden();
+  await expect.poll(() => P(page).then((p) => p.enabled)).toBe(true);
+  await step(page, 4.5);
+  await expect(page.locator('#end')).toBeHidden();
+  await H(page, (h) => h.place(0, 0.5, Math.PI));
+  await step(page, 4.5);
+  await expect(page.locator('#end')).toBeVisible();
+  await expect(page.locator('#end')).toContainText('End of prototype 2');
+  await page.locator('#end-close').click();
+  await expect(page.locator('#end')).toBeHidden();
 });
 
 test('walking: keyboard moves you, walls stop you', async ({ page, isMobile }) => {
@@ -67,20 +123,20 @@ test('walking: keyboard moves you, walls stop you', async ({ page, isMobile }) =
   await begin(page);
   const a = await P(page);
   await page.keyboard.down('w');
-  await page.waitForTimeout(600);
+  await step(page, 0.6);
   await page.keyboard.up('w');
   const b = await P(page);
   expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.3);
   // Walk south into the wall for a long time: you stay inside the room.
-  await page.evaluate(() => (window as unknown as { __standin: { place: (x: number, z: number, y: number) => void } }).__standin.place(0, 0, Math.PI));
+  await H(page, (h) => h.place(0, 0, Math.PI));
   await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(2500);
+  await step(page, 2.5);
   await page.keyboard.up('ArrowUp');
   const c = await P(page);
   expect(c.z).toBeLessThan(1.8 - 0.2);
   // Arrow keys turn.
   await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(400);
+  await step(page, 0.4);
   await page.keyboard.up('ArrowLeft');
   expect(Math.abs((await P(page)).yaw - c.yaw)).toBeGreaterThan(0.3);
 });
@@ -92,15 +148,35 @@ test('progress survives a reload', async ({ page }) => {
   await page.locator('#target').click();
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).photoChanged, { timeout: 5000 }).toBe(true);
-  await page.waitForTimeout(2200); // position autosaves every 2 s
+  await step(page, 1.5);
+  expect((await S(page)).photoChanged).toBe(true);
+  await step(page, 2.2); // position autosaves every 2 s
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   await expect(page.locator('#begin')).toHaveText('Carry on');
   await expect(page.locator('#restart')).toBeVisible();
-  expect((await S(page)).photoChanged).toBe(true);
+  const s = await S(page);
+  expect(s.photoChanged).toBe(true);
+  expect(s.finds).toEqual(['photo']);
+  await page.locator('#begin').click();
+  await expect(page.locator('#goal-count')).toHaveText('1/4');
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]');
   await page.locator('#restart').click();
   expect((await S(page)).photoChanged).toBe(false);
+  await expect(page.locator('#goal-count')).toHaveText('0/4');
+});
+
+test('an old or broken save starts fresh', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    localStorage.setItem('standin.save.v1', JSON.stringify({ v: 1, started: true }));
+    localStorage.setItem('standin.save.v2', JSON.stringify({ v: 2, started: true, finds: ['nope'] }));
+  });
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]');
+  await expect(page.locator('#begin')).toHaveText('Go in');
+  expect(await page.evaluate(() => localStorage.getItem('standin.save.v1'))).toBeNull();
 });
 
 test('settings: sound and reduced motion are remembered', async ({ page }) => {
@@ -117,12 +193,17 @@ test('settings: sound and reduced motion are remembered', async ({ page }) => {
   await expect(page.locator('#set-motion')).toBeChecked();
 });
 
-test('phone: tapping a thing inspects it; text is readable', async ({ page, isMobile }) => {
+test('phone: tapping a thing inspects it; text is readable; buttons are big enough', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone test');
   await open(page);
   const size = await page.locator('#op-lines p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(size).toBeGreaterThanOrEqual(16);
   await begin(page);
+  for (const id of ['#goal', '#btn-level', '#btn-sound', '#btn-settings']) {
+    const b = (await page.locator(id).boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(44);
+  }
   await faceThing(page, ...NEAR_PHOTO, 'photo');
   const box = (await page.locator('#scene').boundingBox())!;
   await page.touchscreen.tap(box.width / 2, box.height / 2);

@@ -1,62 +1,29 @@
-# Next: phase 2, the first three minutes
+# Next: phase 3, the whole house, whiteboxed
 
-*Handover written 7 December 2026, after v0.1.0 and the first phone playtest (`docs/playtests.md`). Prompt to start: **"Do phase 2 and merge."***
+*Handover written 7 December 2026, after v0.2.0 (phase 2, "the first three minutes"). Prompt to start: **"Do phase 3 and merge."** Scope is in `docs/roadmap.md`.*
 
 ## Where things stand
 
-- v0.1.0 is live at https://tomsteuten.github.io/standin/. It's a baked kitchen, the fridge photo that changes while unseen, the Otherwhere card and the hall door. Tests pass at desktop and phone 390×844. The first load is 364 KB.
-- The pipeline works end to end: `tools/blender/*.py` → bake (about 4 min for the kitchen, Blender 4.0 with no denoiser) → `npm run assets` → `public/`. `docs/img/phase1-*.png` shows the current look.
-- The playtest said the premise and tone are right, and the first three minutes on a phone lose people. That's this phase.
+- v0.2.0: the kitchen only, but the first three minutes now have a goal, a person and calm controls (`docs/design.md`, "The first minutes").
+  - **Controls.** Touch look is about half as sensitive (0.0028 rad/px, vertical 0.7× that). Pitch is clamped to +0.5 / −0.68 rad and eases back to level while walking (not with reduced motion). A resting stick sits bottom left; a touch that starts in the lower-left zone walks, anything else looks, and a touch keeps its role until it lifts. A Level button (top right) resets pitch. Portrait gets up to 100° vertical FOV. Pointer-locked clicks inspect. Phones hide the crosshair dot (they tap things directly); the label pill still shows.
+  - **Goal.** "About them 0/4" (top left) counts the finds: mug, calendar, list, photo. Tapping it lists what you know. Things glint (`src/glints.ts`) when near, in view and not yet looked at.
+  - **Every tap answers:** inspect, "A bit closer" (hit beyond reach, within 9 m), or a ripple.
+  - **Val** (`val` in `src/main.ts`): arrives after 40 s of play, or 14 s once you've found something or read the card. Her hat (`ACTOR_val` in the GLB) walks along the side fence (lowered to 1.12 m and 2 m from the window so the hat shows in the lower pane) and stops in the window's left pane; she calls three times, 16 s apart. `INT_window` is only active while she waits (reach 4.4 m). The talk panel sits low so her hat stays in view. `state.valAnswer` is `right | wrong | blank`.
+  - **The photo** is 34 × 42 cm now, and the bag in it sits up on the verandah, big and red. No caption unless the player has looked straight at the changed photo for 7 s (`STARE_FALLBACK`); looking closely is how you notice. The photo glints again 20 s after it changes, if not yet noticed.
+  - **End panel** appears only when Val is done and the photo noticed, after 3.5 s with nothing open, nothing targeted and no caption.
+- Save format v2 (`standin.save.v2`): adds `finds` and `valAnswer`.
+- First load: about 410 KB. Screenshots: `docs/img/phase2-*.png`.
 
-## The goal
+## Bring into phase 3
 
-A sceptical first-time player on an Android phone, in portrait, should:
-1. never fight the camera;
-2. know within a minute what they're doing there, and want to;
-3. be able to tell what's worth tapping, and never feel a tap was ignored;
-4. **catch the photo change themselves**;
-5. meet a person in the first minute or two, which raises the question the game is about: *will anyone notice?*
-
-**No new rooms this phase.** The whole house becomes phase 3. Stay in the kitchen (and what you can see or hear from it). Change the kitchen script freely if it helps.
-
-## Suggested approach
-
-These are starting points from the playtest and from the previous session. If you find something better while playing it, do that, and say why in the report.
-
-**Controls (the main quit reason)**
-- Lower touch look sensitivity a lot (it's `0.0055` rad/px now; try about half), and clamp pitch much tighter (it's ±1.25 rad; something like ±0.6 feels right for a house). Consider easing pitch back towards level while walking.
-- Make the zones obvious and stable: a visible resting stick bottom-left, look anywhere else, and a touch that starts in a zone stays in it.
-- A small "reset view" button. Instructions and the canvas `aria-label` that match the device (no WASD on touch).
-- Check the portrait field of view too: it's narrow, and landscape is much better.
-
-**A reason to look around, from the story.** The playtest suggested a visible "0/3" goal. I'd frame it in the fiction, so it carries the question: for example, the Otherwhere card or a line on arrival says *learn three things about them before anyone needs you*, with a quiet count. Good candidates are things that pay off straight away:
-- the **mug** with the traveller's nickname ("Sparrow");
-- the **calendar** ("Dad. 6. The good plates.");
-- the **fridge photo**;
-- the **shopping list** in their handwriting.
-
-Each must matter later (see `docs/design.md`).
-
-**Taps never feel dead.** Things that matter can glint or highlight softly when nearby and in view. A tap on nothing gives a small touch ripple, so the game is clearly listening. Don't make every object interactive to fix this. If something is interactive, it carries story.
-
-**The change, noticed, not announced**
-- Make the photo bigger and put it where the player looks naturally. The change has to be readable from a normal distance on a phone.
-- Keep the caption only as a late fallback, for a player who has looked at the photo for a while without noticing.
-- Never let a panel pop up over something the player is about to tap. The end-of-slice panel should come after the player has seen the change, at a calm moment.
-
-**A person in the first minute.** The strongest candidate is **Val**, next door. She calls "Morning, Sparrow!" over the side fence through the open window, a sunhat bobbing past behind the fence. She asks one small thing only the traveller would know, and you pick a reply from two or three, ideally answerable from the mug or calendar. This is beat 1's test from the design, arriving early. Other options are the phone ringing or a knock. Pick whichever makes the first minute feel alive and raises "will anyone notice?". Voice lines can be text with captions for now (owner can record later; write the lines into `docs/asset-prompts.md`).
-
-## Done looks like
-
-- A scripted phone playthrough (390×844) where the view never ends up at the ceiling or floor, every tap gives feedback, and the change is visible in a screenshot at normal fridge distance.
-- Playwright tests for the new behaviour in both projects. The existing tests may be rewritten where the design changed.
-- `npm run shots` reviewed at desktop 1280 and phone 390, with a few attached in the report.
-- The version bumped to 0.2.0, then the PR merged.
-- **A short "what to watch for" list for the next human playtest**, so the owner can ask three friends to play silently, then explain it in two sentences.
+- `loadRoom` now reads `ACTOR_*` (nodes the game moves, drawn in flat colour). Use it for Dad's silhouette later.
+- Every room's `INT_*` boxes get glints for free. The glint sits 40% of the box height above its centre (override per id in `new Glints(..., offsets)`).
+- **Bake margin:** use `lib.unwrap(obj, margin=0.012)` (the default 0.004 bled neighbouring colours into thin faces in the mipmaps).
+- The hall door still says "Kitchen first, please." Phase 3 needs a reason in words to open it (finding a few things, or Val leaving, is a natural gate: "before anyone needs you" is over).
+- Val's lines are text only. Prompts for voice are in `docs/asset-prompts.md`.
 
 ## Known fragile bits
 
-- **Bakes take about 4 minutes.** Script and preview first (`blender -b -P tools/blender/kitchen.py -- --preview`), and bake once you're happy.
-- **Blender textures:** set the colour space before writing pixels (see `lib.tonemap_save`). Swapped textures need `flipY = false`. `scripts/assets.mjs` keeps UVs on `SWAP_` meshes.
-- **Touch in tests:** use `page.touchscreen.tap` and the `window.__standin` hooks; drags need `touchstart/move/end` dispatched on the canvas.
+- **Bakes take about 4 minutes.** `blender -b -P tools/blender/kitchen.py -- --preview --view window|fridge|south` renders a quick preview first.
+- **Touch in tests:** `touchDrag()` in `tests/helpers.ts` dispatches touch events; `H(page, fn)` runs a function against `window.__standin`. Hooks: `playTime` (settable), `valArrives()`, `val`, `glints`, `screenPos(id)`.
 - **Save format:** if `State` changes, bump `SAVE_VERSION` and the storage key.

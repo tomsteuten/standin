@@ -2,6 +2,17 @@
 
 Newest first. Keep each one short: who, what they did, what they understood, what we changed because of it.
 
+## Next human playtest: what to watch for (v0.2.0)
+
+Ask three friends to play on their own phones, in silence, for as long as they like. Don't explain anything. Then ask them to **explain it in two sentences**. Watch for:
+
+1. **The camera.** Do they ever end up staring at the ceiling or floor, or reach for the Level button? Do they find the walking circle without being told?
+2. **The first minute.** Do they read the ticket's "learn a few things about them" and start looking around, or wander? Do they notice the count at the top left (and tap it)?
+3. **Glints and taps.** Do they tap things that glint? Do they tap decoration, and does the ripple or "A bit closer" stop them feeling ignored?
+4. **Val.** Do they hear (read) "Morning, Sparrow!" and go to the window by themselves? Do they realise *they* are Sparrow? Which answer do they pick, and do they know where the answer was?
+5. **The photo.** Do they notice the gate and the bag **without** the caption? (If the caption appears, they missed it.) Where were they standing when they saw it?
+6. **The question.** In their two sentences, does anything like "will anyone notice?" or "pretending to be someone" come up? Do they mention Val by name?
+
 ## 1. Muse, phone, v0.1.0 (7 December 2026)
 
 A live seven-minute session on a phone, played as a bored, sceptical first-time player. They finished the slice.

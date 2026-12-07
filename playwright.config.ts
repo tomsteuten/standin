@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: 'tests',
   timeout: 60_000,
   fullyParallel: false,
-  workers: 2,
+  workers: process.env.CI ? 1 : 2, // CI runners draw only a few frames a second with software GL
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4173/standin/', trace: 'off', launchOptions: swiftshader },
   webServer: {

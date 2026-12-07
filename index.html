@@ -8,7 +8,7 @@
     <title>Stand-In</title>
   </head>
   <body>
-    <canvas id="scene" tabindex="0" aria-label="The kitchen at No. 17. Walk with W A S D or the arrow keys; press E to look closely at things."></canvas>
+    <canvas id="scene" tabindex="0" aria-label="The kitchen at No. 17."></canvas>
 
     <section id="opening" class="overlay" aria-labelledby="op-title">
       <div class="ticket">
@@ -28,7 +28,9 @@
       <button id="target" class="pill" hidden></button>
       <p id="caption" class="caption" role="status" aria-live="polite" hidden></p>
       <p id="toast" class="toast" role="status" hidden></p>
+      <button id="goal" class="goal" aria-haspopup="dialog"><span id="goal-label"></span> <b id="goal-count">0/4</b></button>
       <div class="corner">
+        <button id="btn-level" class="icon level" aria-label="Level the view"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2" y="8" width="20" height="8" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor" stroke-width="1.5"/></svg></button>
         <button id="btn-sound" class="icon" aria-pressed="true"></button>
         <button id="btn-settings" class="icon" aria-label="Settings" aria-controls="settings">&#9881;</button>
       </div>
@@ -51,7 +53,14 @@
       <h2 id="insp-title"></h2>
       <img id="insp-img" alt="" hidden />
       <div id="insp-body"></div>
+      <p id="insp-note" class="note" hidden></p>
       <button id="insp-close" class="primary">Back</button>
+    </dialog>
+
+    <dialog id="talk" class="talk" aria-labelledby="talk-who">
+      <p id="talk-who" class="speaker"></p>
+      <div id="talk-lines" aria-live="polite"></div>
+      <div id="talk-choices" class="choices"></div>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>
