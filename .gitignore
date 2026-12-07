@@ -7,3 +7,4 @@ shots/
 *.blend1
 .DS_Store
 .env*
+__pycache__/
