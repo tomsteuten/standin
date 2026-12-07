@@ -130,13 +130,15 @@ export const END_OF_SLICE = {
 
 export const HINTS = {
   desktop: 'Click to look around · WASD or arrow keys to walk · click or E to look closely',
-  touch: 'Drag the circle to walk · drag anywhere else to look · tap things that glint',
+  touch: 'Tap where you want to go · drag to look around · tap things that glint',
+  stick: 'Thumb down at the bottom left to walk · drag anywhere else to look · tap things that glint',
 };
 
 /** The canvas's accessible name, matching the device. */
 export const CANVAS_LABEL = {
   desktop: 'The kitchen at No. 17. Walk with W A S D or the arrow keys; press E to look closely at things.',
-  touch: 'The kitchen at No. 17. Drag the circle at the bottom left to walk, drag anywhere else to look, and tap things to look closely.',
+  touch: 'The kitchen at No. 17. Tap the floor to walk there, drag to look around, and tap things to look closely.',
+  stick: 'The kitchen at No. 17. Put a thumb down at the bottom left and push to walk or turn, drag anywhere else to look, and tap things to look closely.',
 };
 
 export const UI = {
@@ -149,4 +151,7 @@ export const UI = {
   landscape: 'Turn your phone sideways for a wider view.',
   level: 'Level the view',
   closer: 'A bit closer',
+  walkBy: 'Walk by',
+  walkTap: 'Tapping where to go',
+  walkStick: 'A stick (bottom left)',
 };

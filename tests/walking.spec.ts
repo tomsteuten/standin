@@ -1,0 +1,174 @@
+// Phase 3: walking that feels good on a phone. Tap where you want to go (the default), or a floating stick.
+// These walk real routes with touch events, not the test hooks.
+import { expect, test } from '@playwright/test';
+import { begin, H, open, P, S, step, T, tapFloor, touchDrag, touchTap, walkUntilArrived } from './helpers';
+
+// The kitchen table and its chairs, in three.js coordinates (x east, z south).
+const TABLE = { x0: -0.85, x1: 0.35, z0: 0.13, z1: 0.97 };
+const CHAIR_S = { x0: -0.73, x1: -0.27, z0: 0.92, z1: 1.38 };
+const outside = (p: [number, number], b: typeof TABLE, r = 0.24) =>
+  p[0] < b.x0 - r || p[0] > b.x1 + r || p[1] < b.z0 - r || p[1] > b.z1 + r;
+
+test.describe('phone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'touch controls');
+
+  test('tap the floor across the kitchen: you walk round the table and the chair to it', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    expect((await H(page, (h) => h.settings)).walk).toBe('tap');
+    await H(page, (h) => { h.place(-1.6, 1.3, -Math.PI / 2); h.step(0.05); });
+    // The straight line is blocked by a chair; the way round is past the far side of the table.
+    await tapFloor(page, 1.3, 1.2);
+    expect((await P(page)).onRoute).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('.ripple').length)).toBe(1); // the tap answered
+    const track = await walkUntilArrived(page);
+    const end = await P(page);
+    expect(end.onRoute).toBe(false);
+    expect(Math.hypot(end.x - 1.3, end.z - 1.2)).toBeLessThan(0.3);
+    for (const p of track) {
+      expect(outside(p, TABLE)).toBe(true);
+      expect(outside(p, CHAIR_S)).toBe(true);
+    }
+    // It went round the far (north) side, and took a sensible time at an indoor pace.
+    expect(Math.min(...track.map((p) => p[1]))).toBeLessThan(0);
+    expect(track.length * 0.1).toBeGreaterThan(3);
+    expect(track.length * 0.1).toBeLessThan(8);
+  });
+
+  test('tap something that glints from across the room: you walk up, face it, and look closely', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await H(page, (h) => { h.place(1.2, 1.3, 0); h.lookAtThing('mug'); h.step(0.05); });
+    const at = await H(page, (h) => h.screenPos('mug'));
+    expect(at).not.toBeNull();
+    await touchTap(page, at!.x, at!.y);
+    expect((await P(page)).onRoute).toBe(true);
+    await expect(page.locator('#inspect')).toBeHidden(); // not yet: it's too far to look closely
+    await walkUntilArrived(page);
+    await expect(page.locator('#inspect')).toBeVisible();
+    await expect(page.locator('#inspect')).toContainText('SPARROW');
+    await page.keyboard.press('Escape');
+    // You stopped within reach, facing it.
+    await step(page, 0.3);
+    expect(await T(page)).toBe('mug');
+    expect((await S(page)).finds).toContain('mug');
+  });
+
+  test('a new tap takes over a walk at once; a look-drag while walking keeps you going', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await H(page, (h) => { h.place(1.2, 1.3, 0); h.step(0.05); });
+    await tapFloor(page, 1.2, -0.6);
+    await step(page, 0.5);
+    // Change your mind: tap somewhere else.
+    await tapFloor(page, 0.4, -0.75);
+    await walkUntilArrived(page);
+    let p = await P(page);
+    expect(Math.hypot(p.x - 0.4, p.z + 0.75)).toBeLessThan(0.3);
+    // Looking about while you walk doesn't stop the walk.
+    await H(page, (h) => { h.place(-1.2, 1.1, 0); h.step(0.05); });
+    await tapFloor(page, -1.4, -0.6);
+    await step(page, 0.3);
+    await touchDrag(page, [300, 400], [200, 400]);
+    expect((await P(page)).onRoute).toBe(true);
+    await walkUntilArrived(page);
+    p = await P(page);
+    expect(Math.hypot(p.x + 1.4, p.z + 0.6)).toBeLessThan(0.3);
+  });
+
+  test('a resting thumb that jitters a few pixels does not move you or turn the view', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await H(page, (h) => { h.place(0.9, 1.2, 0.4); h.step(0.05); });
+    const a = await P(page);
+    // A thumb resting on the screen, wobbling 3 px, for most of a second.
+    await page.evaluate(async () => {
+      const c = document.getElementById('scene')!;
+      const fire = (type: string, x: number, y: number) => {
+        const t = new Touch({ identifier: 5, target: c, clientX: x, clientY: y });
+        c.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }));
+      };
+      fire('touchstart', 200, 600);
+      for (let i = 0; i < 8; i++) {
+        fire('touchmove', 200 + (i % 2 ? 3 : -2), 600 + (i % 3) - 1);
+        (window as unknown as { __standin: { step(s: number): void } }).__standin.step(0.1);
+        await new Promise((r) => setTimeout(r, 90));
+      }
+      fire('touchend', 201, 600);
+    });
+    await step(page, 0.5);
+    const b = await P(page);
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.001);
+    expect(Math.abs(b.yaw - a.yaw)).toBeLessThan(0.001);
+    expect(b.onRoute).toBe(false);
+  });
+
+  test('the stick, chosen in settings: floats under the thumb, a dead zone, up walks, sideways turns', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await page.locator('#btn-settings').tap();
+    await page.locator('#set-walk-stick').check();
+    expect((await H(page, (h) => h.settings)).walk).toBe('stick');
+    await expect(page.locator('#toast')).toContainText('bottom left');
+    await page.locator('#btn-settings').tap();
+    await expect(page.locator('#stick')).toBeVisible();
+    await H(page, (h) => { h.place(0.9, 1.4, 0); h.step(0.05); });
+    const vh = 844;
+    // A thumb lands anywhere in the lower left and wobbles inside the dead zone: nothing moves.
+    const a = await P(page);
+    await touchDrag(page, [120, vh - 300], [126, vh - 304], { holdMs: 1000 });
+    let b = await P(page);
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.001);
+    expect(Math.abs(b.yaw - a.yaw)).toBeLessThan(0.001);
+    // Pushed straight up: walks forward without turning, easing up to an indoor pace.
+    await touchDrag(page, [120, vh - 250], [120, vh - 330], { holdMs: 1000 });
+    await step(page, 0.6);
+    const c = await P(page);
+    const walked = Math.hypot(c.x - b.x, c.z - b.z);
+    expect(walked).toBeGreaterThan(0.6);
+    expect(walked).toBeLessThan(2.6); // real frames also run between steps
+    expect(Math.abs(c.yaw - b.yaw)).toBeLessThan(0.01);
+    // Pushed sideways (far past the edge, so the base trails the thumb): turns on the spot.
+    await touchDrag(page, [100, vh - 250], [330, vh - 250], { holdMs: 600 });
+    const d = await P(page);
+    expect(d.yaw).toBeLessThan(c.yaw - 0.4);
+    expect(Math.hypot(d.x - c.x, d.z - c.z)).toBeLessThan(0.05);
+    // A drag elsewhere still looks; the choice survives a reload.
+    await page.reload();
+    await page.waitForSelector('body[data-ready="1"]');
+    expect((await H(page, (h) => h.settings)).walk).toBe('stick');
+    b = await P(page);
+    expect(b).toBeTruthy();
+  });
+
+  test('tapping the floor from the opening card position walks you there with the ring showing', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await H(page, (h) => { h.place(0.9, 1.2, 0.4); h.step(0.05); });
+    await tapFloor(page, 0.2, -0.5);
+    await step(page, 0.3);
+    expect(await page.evaluate(() => (window as unknown as { __standin: { ring: boolean } }).__standin.ring)).toBe(true);
+    await walkUntilArrived(page);
+    expect(await page.evaluate(() => (window as unknown as { __standin: { ring: boolean } }).__standin.ring)).toBe(false);
+  });
+});
+
+test.describe('desktop', () => {
+  test.skip(({ isMobile }) => !!isMobile, 'keyboard');
+
+  test('keys ease up to an indoor pace and ease to a stop; walls are slid along, not stuck to', async ({ page }) => {
+    await open(page);
+    await begin(page);
+    await H(page, (h) => { h.place(0.9, 1.4, Math.PI / 2 + 0.35); h.step(0.05); }); // facing west, a little south: into the wall at an angle
+    await page.keyboard.down('KeyW');
+    await step(page, 1.6);
+    await page.keyboard.up('KeyW');
+    await step(page, 1);
+    const b = await P(page);
+    // Slid along the south wall rather than stopping at it.
+    expect(b.z).toBeLessThan(1.56);
+    expect(b.x).toBeLessThan(0.9 - 1.2);
+    // Mouse clicks don't walk on desktop: the keyboard does.
+    expect(b.onRoute).toBe(false);
+  });
+});

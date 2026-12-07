@@ -37,6 +37,20 @@ try {
     if (opts.isMobile) {
       await page.touchscreen.tap(opts.viewport.width * 0.7, opts.viewport.height * 0.25);
       await shot('tap-nothing', 120);
+      // Tap to walk: tap the floor across the kitchen, and catch the walk halfway, ring showing.
+      await ev(() => { window.__standin.place(-1.6, 1.3, -Math.PI / 2 + 0.3); window.__standin.step(0.05); });
+      const p = await ev(() => window.__standin.floorScreenPos(1.3, 1.2));
+      await page.evaluate(({ x, y }) => {
+        const c = document.getElementById('scene');
+        const t = new Touch({ identifier: 9, target: c, clientX: x, clientY: y });
+        c.dispatchEvent(new TouchEvent('touchstart', { touches: [t], changedTouches: [t], bubbles: true, cancelable: true }));
+        c.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t], bubbles: true, cancelable: true }));
+      }, p);
+      await shot('walk-tap', 60);
+      await ev(() => window.__standin.step(1.6));
+      await shot('walk-halfway', 60);
+      await ev(() => { for (let i = 0; i < 80 && window.__standin.player.onRoute; i++) window.__standin.step(0.1); });
+      await shot('walk-arrived', 200);
     }
     // The fridge from a normal distance: the photo, glinting.
     await ev(() => { window.__standin.place(0.7, 0.2, 0); window.__standin.lookAtThing('photo'); });

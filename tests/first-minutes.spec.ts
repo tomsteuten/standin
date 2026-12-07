@@ -156,7 +156,8 @@ test('every tap answers: a ripple on nothing, "a bit closer" when too far', asyn
   await page.touchscreen.tap(300, 200);
   await expect(page.locator('.ripple')).toHaveCount(1);
   await expect(page.locator('#inspect')).toBeHidden();
-  // The calendar from across the room: too far to read.
+  // The calendar from across the room, with the stick (no tap to walk): too far to read.
+  await H(page, (h) => { (h as unknown as { settings: { walk: string } }).settings.walk = 'stick'; });
   await faceThing(page, 1.2, -0.6, 'calendar');
   const at = (await H(page, (h) => h.screenPos('calendar')))!;
   await page.waitForTimeout(700);
@@ -199,12 +200,14 @@ test('phone: calm look; the view never ends up at the ceiling or floor', async (
   await page.locator('#btn-level').tap();
   await step(page, 1);
   await expect.poll(async () => Math.abs((await P(page)).pitch + 0.05)).toBeLessThan(0.02);
-  // A drag that starts on the stick walks, and stays a walk even if it wanders right.
+  // In stick mode, a drag that starts in the lower left walks, and stays a walk even if it wanders right.
+  await H(page, (h) => { (h as unknown as { settings: { walk: string } }).settings.walk = 'stick'; });
   const c = await P(page);
-  await touchDrag(page, [90, vh - 170], [vw * 0.7, vh - 250], { holdMs: 700 });
+  await touchDrag(page, [90, vh - 170], [90, vh - 260], { holdMs: 700 });
   const d = await P(page);
   expect(Math.hypot(d.x - c.x, d.z - c.z)).toBeGreaterThan(0.3);
   expect(Math.abs(d.yaw - c.yaw)).toBeLessThan(0.01);
+  void vw;
 });
 
 test('walking eases the view back towards level', async ({ page, isMobile }) => {

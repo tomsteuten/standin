@@ -5,6 +5,7 @@ import {
   type FindId, type InspectId, type ValAnswer,
 } from './content';
 import { Glints } from './glints';
+import { Nav } from './nav';
 import { Player } from './player';
 import { startSound, setSound } from './sound';
 import { clearSave, fresh, loadSettings, restore, save, saveSettings, type State } from './state';
@@ -13,7 +14,8 @@ import { loadRoom, type Room } from './world/loadRoom';
 const BASE = import.meta.env.BASE_URL;
 const REACH = 2.6; // metres: how close you must be to look at something closely
 const REACH_FOR: Record<string, number> = { window: 4.4 }; // you can talk to Val from across the bench
-const PICK_FAR = 9; // a tap on something further than its reach says "a bit closer"
+const PICK_FAR = 20; // taps on things further than their reach walk you over (or, without tap to walk, say "a bit closer")
+const STANDOFF = 1.0; // metres: where tap to walk stops, short of the thing you tapped
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('scene');
@@ -25,7 +27,11 @@ let glints: Glints | null = null;
 
 document.body.classList.toggle('touch', touch);
 document.body.classList.toggle('reduced', settings.reducedMotion);
-canvas.setAttribute('aria-label', touch ? CANVAS_LABEL.touch : CANVAS_LABEL.desktop);
+function syncWalkMode() {
+  document.body.classList.toggle('stick', settings.walk === 'stick');
+  canvas.setAttribute('aria-label', !touch ? CANVAS_LABEL.desktop : settings.walk === 'stick' ? CANVAS_LABEL.stick : CANVAS_LABEL.touch);
+}
+syncWalkMode();
 
 // ------------------------------------------------------------------ renderer
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -35,7 +41,22 @@ renderer.toneMapping = THREE.NoToneMapping; // the bake is already tone-mapped
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd7e6f1);
 
-const player = new Player(canvas, { reducedMotion: () => settings.reducedMotion, onTap: (x, y) => tapAt(x, y) });
+const player = new Player(canvas, {
+  reducedMotion: () => settings.reducedMotion,
+  walkMode: () => settings.walk,
+  onTap: (x, y, byTouch) => tapAt(x, y, byTouch),
+});
+const nav = new Nav();
+/** Where you're walking to: a soft ring on the floor. */
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(0.12, 0.18, 40).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xfffbef, transparent: true, opacity: 0.85, depthWrite: false }),
+);
+ring.renderOrder = 5;
+ring.visible = false;
+scene.add(ring);
+/** Visible surfaces a tap can land on (not the invisible hit boxes). */
+let surfaces: THREE.Object3D[] = [];
 
 function resize() {
   const w = innerWidth;
@@ -91,6 +112,9 @@ async function boot() {
     scene.add(r.root);
     glints = new Glints(scene, r.interactables, { window: 0, mug: 0.12 });
     player.colliders = r.colliders;
+    buildNav();
+    surfaces = [];
+    r.root.traverse((o) => { if (o instanceof THREE.Mesh && o.visible && !o.name.startsWith('INT_')) surfaces.push(o); });
     if (state.started) player.place(state.pos[0], state.pos[1], state.yaw);
     else player.place(r.spawn.x, r.spawn.z, r.spawn.yaw);
     showPhoto();
@@ -123,7 +147,7 @@ function startGame() {
   save(state);
   startSound(settings.sound);
   player.enabled = true;
-  toast(touch ? HINTS.touch : HINTS.desktop, 7000);
+  toast(!touch ? HINTS.desktop : settings.walk === 'stick' ? HINTS.stick : HINTS.touch, 7000);
   setTimeout(rotateHint, 7400);
   canvas.focus();
 }
@@ -170,12 +194,101 @@ function pick(ndc: THREE.Vector2): { id: string; near: boolean } | null {
   return null;
 }
 
-/** Every tap gets an answer: a closer look, "a bit closer", or at least a ripple where you touched. */
-function tapAt(x: number, y: number) {
-  const hit = pick(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1));
-  if (hit?.near) inspect(hit.id);
-  else ripple(x, y, hit ? UI.closer : '');
+/** Every tap gets an answer: a closer look, a walk over there, "a bit closer", or at least a ripple. */
+function tapAt(x: number, y: number, byTouch: boolean) {
+  const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  const hit = pick(ndc);
+  if (hit?.near) { player.stopRoute(); inspect(hit.id); return; }
+  if (!byTouch || settings.walk !== 'tap') { ripple(x, y, hit ? UI.closer : ''); return; }
+  ripple(x, y, '');
+  if (hit) walkToThing(hit.id);
+  else walkToward(ndc);
 }
+
+// ------------------------------------------------------------------ tap to walk
+/** The walkable area: the floor plan under the colliders (the house, for now just the kitchen). */
+function buildNav() {
+  const b = new THREE.Box3();
+  for (const c of player.colliders) b.union(c);
+  nav.build(player.colliders, [{ x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z }]);
+}
+
+/** Is there a wall or furniture between the eye and a point? The last 15 cm don't count (things sit on furniture). */
+const losRay = new THREE.Ray();
+const losHit = new THREE.Vector3();
+function blocked(eye: THREE.Vector3, p: THREE.Vector3): boolean {
+  const dir = p.clone().sub(eye);
+  const len = dir.length();
+  if (len < 0.2) return false;
+  losRay.set(eye, dir.divideScalar(len));
+  for (const b of player.colliders) {
+    if (b.containsPoint(eye)) continue;
+    if (losRay.intersectBox(b, losHit) && losHit.distanceTo(eye) < len - 0.15) return true;
+  }
+  return false;
+}
+
+function centreOf(id: string): THREE.Vector3 | null {
+  const m = room?.interactables.get(id);
+  return m ? new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()) : null;
+}
+
+/** Walk up to something you tapped from further away, turn to face it, and look closely. */
+function walkToThing(id: string) {
+  const c = centreOf(id);
+  const flood = nav.flood(player.x, player.z);
+  if (!c || !flood) return;
+  const reach = REACH_FOR[id] ?? REACH;
+  const sees = (x: number, z: number) => !blocked(new THREE.Vector3(x, 1.6, z), c);
+  // The nearest place (by walking) about a step short of it, where you can see it; failing that, anywhere in reach.
+  let k = flood.best(c.x, c.z, Math.min(STANDOFF + (reach > REACH ? 0.6 : 0), reach - 0.3), sees);
+  if (k < 0) k = flood.best(c.x, c.z, reach - 0.2, sees);
+  if (k < 0) { ripple(innerWidth / 2, innerHeight / 2, UI.closer); return; }
+  player.follow(flood.path(k), c, () => {
+    arrived();
+    // You've turned to face it (or are turning): open it if it's still there and in reach.
+    const eye = new THREE.Vector3(player.x, 1.6, player.z);
+    if (active(id) && eye.distanceTo(c) <= reach + 0.2 && !blocked(eye, c)) inspect(id);
+  });
+}
+
+/** Walk towards wherever a tap landed: the floor there, or just short of a wall. */
+const floorRay = new THREE.Raycaster();
+function walkToward(ndc: THREE.Vector2) {
+  floorRay.setFromCamera(ndc, player.camera);
+  floorRay.far = 40;
+  const hit = floorRay.intersectObjects(surfaces, false)[0];
+  const flood = nav.flood(player.x, player.z);
+  if (!hit || !flood) return;
+  const p = hit.point.clone();
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  if (n.y < 0.7) {
+    // A wall or the side of something: aim for the floor just in front of it.
+    const back = floorRay.ray.direction.clone().setY(0).normalize().multiplyScalar(0.35);
+    p.sub(back);
+  }
+  const k = flood.nearest(p.x, p.z, 1.5);
+  if (k < 0) return;
+  const path = flood.path(k);
+  if (!path.length || flood.cost(k) < 0.2) return;
+  player.follow(path, null, arrived);
+}
+
+/** A very short buzz on arrival (Android), unless motion is reduced. */
+function arrived() {
+  if (touch && !settings.reducedMotion) navigator.vibrate?.(12);
+}
+
+function updateRing(dt: number) {
+  const end = player.routeEnd;
+  ring.visible = !!end;
+  if (!end) return;
+  ring.position.set(end.x, 0.015, end.y);
+  ringTime += dt;
+  const s = settings.reducedMotion ? 1 : 1 + 0.12 * Math.sin(ringTime * 5);
+  ring.scale.setScalar(s);
+}
+let ringTime = 0;
 
 function ripple(x: number, y: number, label: string) {
   const el = document.createElement('div');
@@ -479,6 +592,7 @@ function syncSettingsUI() {
   s.textContent = settings.sound ? '\u{1F50A}' : '\u{1F507}';
   s.setAttribute('aria-label', `${UI.sound}: ${settings.sound ? 'on' : 'off'}`);
   $<HTMLInputElement>('set-motion').checked = settings.reducedMotion;
+  $<HTMLInputElement>(settings.walk === 'stick' ? 'set-walk-stick' : 'set-walk-tap').checked = true;
 }
 $('btn-sound').addEventListener('click', () => {
   settings.sound = !settings.sound;
@@ -501,6 +615,21 @@ $('btn-level').addEventListener('click', () => player.levelView());
 $('btn-level').setAttribute('aria-label', UI.level);
 $('btn-level').title = UI.level;
 $('set-motion-label').textContent = UI.motion;
+$('set-walk-legend').textContent = UI.walkBy;
+$('set-walk-tap-label').textContent = UI.walkTap;
+$('set-walk-stick-label').textContent = UI.walkStick;
+$('set-walk').hidden = !touch;
+for (const id of ['set-walk-tap', 'set-walk-stick']) {
+  $(id).addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.checked) return;
+    settings.walk = t.value === 'stick' ? 'stick' : 'tap';
+    player.releaseInput();
+    saveSettings(settings);
+    syncWalkMode();
+    toast(settings.walk === 'stick' ? HINTS.stick : HINTS.touch, 5000);
+  });
+}
 
 // ------------------------------------------------------------------ loop
 const clock = new THREE.Clock();
@@ -537,6 +666,7 @@ function tick(dt: number) {
       save(state);
     }
   }
+  updateRing(dt);
   glints?.update(dt, player.camera, wantsGlint, (p) => inView(p, 0.02), settings.reducedMotion);
 }
 
@@ -546,7 +676,16 @@ declare global {
 }
 window.__standin = {
   get state() { return state; },
-  get player() { return { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch, enabled: player.enabled }; },
+  get player() { return { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch, enabled: player.enabled, onRoute: player.onRoute }; },
+  get settings() { return settings; },
+  get ring() { return ring.visible; },
+  /** Where a point on the floor is on screen, in CSS pixels (null if behind you). */
+  floorScreenPos(x: number, z: number) {
+    const p = new THREE.Vector3(x, 0, z).project(player.camera);
+    if (p.z > 1) return null;
+    return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
+  },
+  walkable(x: number, z: number) { return nav.walkable(x, z); },
   get target() { return target; },
   get val() { return val.stage; },
   get glints() { return glints?.showing ?? []; },
