@@ -74,6 +74,7 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 
 - **One question.** "Will anyone notice?" Every beat should feed it. If a scene doesn't, flag it.
 - **Phone first.** The owner and most players are on a phone. The camera should never be something you fight; anything you can tap should look tappable; every tap gets some response.
+- **Phone movement.** Drag the world with a finger or unlocked mouse. A tapped walk keeps the chosen view through corners and arrival. Check control changes on the owner’s Android phone in portrait before merging.
 - **The first minute earns the rest.** Give the player a reason to look around that comes from the story, and a person or event early. A pretty, empty room loses people.
 - **Few names.** The cast is the traveller, Val, Dad and Otherwhere, because Aptitude Pending lost players in names. Adding a person needs a strong reason.
 - **Everything you can look at closely matters.** Fix "dead taps" with feedback and highlighting, not by making decoration interactive.

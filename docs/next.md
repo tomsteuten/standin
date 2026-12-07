@@ -2,6 +2,10 @@
 
 *Handover written 7 December 2026, after v0.3.0. Prompt to start: **"Do phase 4 and merge."** Before starting, read the whole-day playtest at the top of `docs/playtests.md` (the owner runs it with three friends). If there's no playtest entry yet, ask the owner for one before changing the script.*
 
+## Android controls under review
+
+The `android-drag-and-walk` branch is the v0.4.0 phone preview. From the kitchen, drag the fridge photo right and up, then lift. Tap across the table, look sideways en route, and tap a distant glint. Check the same walk with reduced motion and try resting a thumb on the optional stick. Ask the owner how tracking, pace and arrival feel in portrait before merging. The rest of phase 4 is separate.
+
 ## Where things stand
 
 - **`main` is v0.3.0** (phase 3): walking on a phone (PR #6, v0.2.1) and the whole day in greybox (this phase's second PR). The kitchen is baked; the rest of No. 17 is flat-shaded greybox from `tools/blender/house.py`. People are text with captions, a sunhat and a silhouette.

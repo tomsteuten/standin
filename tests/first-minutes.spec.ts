@@ -172,22 +172,22 @@ test('phone: calm look; the view never ends up at the ceiling or floor', async (
   test.skip(!isMobile, 'phone test');
   await open(page);
   await begin(page);
-  const vw = 390, vh = 844;
+  const vh = 844;
   // A big drag on the right: turns, gently.
   const a = await P(page);
-  await touchDrag(page, [300, 400], [150, 400]);
+  await touchDrag(page, [150, 400], [300, 400]);
   const b = await P(page);
   const turned = b.yaw - a.yaw;
   expect(turned).toBeGreaterThan(0.25); // ~150 px
-  expect(turned).toBeLessThan(0.6); // was ~0.8 rad before phase 2
+  expect(turned).toBeLessThan(0.6);
   expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.01); // looking doesn't walk
   // Full-height drags up and down stay within a house-sized range.
   await touchDrag(page, [300, 150], [300, vh - 50]);
-  expect((await P(page)).pitch).toBeLessThanOrEqual(0.51);
+  expect((await P(page)).pitch).toBeCloseTo(Math.PI / 4, 2);
   await touchDrag(page, [300, vh - 50], [300, 50]);
   await touchDrag(page, [300, vh - 50], [300, 50]);
   const low = (await P(page)).pitch;
-  expect(low).toBeGreaterThanOrEqual(-0.69);
+  expect(low).toBeCloseTo(-Math.PI / 3, 2);
   // The Level button brings it back.
   await page.locator('#btn-level').tap();
   await step(page, 1);
@@ -199,10 +199,9 @@ test('phone: calm look; the view never ends up at the ceiling or floor', async (
   const d = await P(page);
   expect(Math.hypot(d.x - c.x, d.z - c.z)).toBeGreaterThan(0.3);
   expect(Math.abs(d.yaw - c.yaw)).toBeLessThan(0.01);
-  void vw;
 });
 
-test('walking eases the view back towards level', async ({ page, isMobile }) => {
+test('walking holds the chosen pitch', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboard test');
   await open(page);
   await begin(page);
@@ -212,7 +211,7 @@ test('walking eases the view back towards level', async ({ page, isMobile }) => 
   await page.keyboard.down('ArrowDown');
   await step(page, 1.5);
   await page.keyboard.up('ArrowDown');
-  expect((await P(page)).pitch).toBeGreaterThan(before + 0.2);
+  expect((await P(page)).pitch).toBeCloseTo(before, 5);
 });
 
 test('desktop: mouse drag look is clamped too', async ({ page, isMobile }) => {
@@ -224,8 +223,7 @@ test('desktop: mouse drag look is clamped too', async ({ page, isMobile }) => {
   await page.mouse.move(640, 700, { steps: 20 });
   await page.mouse.up();
   const p = (await P(page)).pitch;
-  expect(p).toBeLessThanOrEqual(0.51);
-  expect(p).toBeGreaterThanOrEqual(-0.69);
+  expect(p).toBeCloseTo(Math.PI / 4, 2);
   await page.locator('#btn-level').click();
   await step(page, 1);
   await expect.poll(async () => Math.abs((await P(page)).pitch + 0.05)).toBeLessThan(0.02);
