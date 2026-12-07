@@ -7,6 +7,8 @@ Standing instructions for Claude working in this repository. Read `docs/design.m
 - **Hard rules** are constraints. Follow them exactly.
 - **Design principles** describe how the game should feel. Use judgement, and say in the report where you made a trade-off. Don't write tests or counters to police them.
 - **Report, don't silently cut.** If you remove, shorten or leave out anything a player would notice, list it in the final report with the reason.
+- **Numbers in the docs are current intentions, not quotas** (minutes, counts of objects, changes and people, sizes per room), unless a hard rule says otherwise. Use the reason behind a number; if a number would push you into a worse decision, don't follow it, and say so.
+- **Playtests outrank plans.** `docs/playtests.md` records what real (and simulated) players did. When it conflicts with the design or roadmap, prefer what players showed, and update the docs.
 
 ## The project
 
@@ -44,7 +46,7 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 - `tools/blender/lib.py`: shared Blender helpers (materials, boxes, booleans, bake, tonemap, export). `tools/blender/<room>.py`: one script per room or asset.
 - `scripts/`: `assets.mjs` (compression), `blender.mjs`, `budget.mjs`, `shots.mjs`.
 - `tests/`: Playwright specs; `helpers.ts` holds shared steps.
-- `docs/`: design, roadmap, asset prompts, `img/` (Blender previews).
+- `docs/`: `design.md`, `roadmap.md`, `next.md` (handover for the next phase), `playtests.md`, `asset-prompts.md`, `img/` (previews and screenshots).
 
 ### Blender naming conventions (read by `loadRoom.ts`)
 
@@ -60,7 +62,7 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
    - Build and the full suite pass before merging.
    - **Before merging**, run `npm run shots` and look at the desktop 1280 and phone 390 screenshots.
 4. **Assets are scripts.** Every model comes from a script in `tools/blender/`, with no hand-edited `.blend` files. Commit the compressed outputs in `public/`; `assets/build/` is regenerated and ignored. Re-run the bake when a room script changes.
-5. **Budget.** The first load stays under **1.5 MB** (`scripts/budget.mjs` enforces it): code plus the first room. Later rooms load in the background. A room's GLB should stay around 300 KB, with one baked atlas of at most 2048 px, in WebP.
+5. **Budget.** The first load stays under **1.5 MB** (`scripts/budget.mjs` enforces it): code plus the first room. Later rooms load in the background. As a guide, a room is a few hundred KB, with one baked atlas in WebP; spend more where the player looks closely, and say so.
 6. **Accessibility.** Keyboard play throughout; visible focus; captions for every voice line and every sound that carries meaning; reduced motion (no head-bob, no smoothing) follows `prefers-reduced-motion` and the setting; body text at least 16 px on a phone; tap targets at least 44 px.
 7. **Privacy.** No network requests at runtime beyond the game's own files. Nothing the player does leaves the browser.
 8. **Images and sound.** Raw images from the owner go in `assets/raw/` (`npm run assets` turns them into WebP in `public/img/`). Faces are AI-generated fictional people only. No real people or organisations. Sound loads only after the first click, and has an on/off button. Credit third-party assets in `CREDITS.md`.
@@ -70,10 +72,12 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 ## Design principles
 
 - **One question.** "Will anyone notice?" Every beat should feed it. If a scene doesn't, flag it.
-- **Few names.** Three characters (the traveller, Val, Dad) and Otherwhere. Don't add people.
-- **Everything you can look at closely matters.** If it doesn't, it isn't interactive.
+- **Phone first.** The owner and most players are on a phone. The camera should never be something you fight; anything you can tap should look tappable; every tap gets some response.
+- **The first minute earns the rest.** Give the player a reason to look around that comes from the story, and a person or event early. A pretty, empty room loses people.
+- **Few names.** The cast is the traveller, Val, Dad and Otherwhere, because Aptitude Pending lost players in names. Adding a person needs a strong reason.
+- **Everything you can look at closely matters.** Fix "dead taps" with feedback and highlighting, not by making decoration interactive.
 - **Brisk.** No fetch quests, no locked doors without a reason given in words, no waiting.
-- **Notice in plain words.** Every unseen change is acknowledged once, in a caption, when the player sees it.
+- **Let players notice.** The unseen changes should be catchable unaided, at a normal distance on a phone. A plain-words caption is the fallback for anyone who misses one, not the announcement. Never pop a panel over something the player is about to tap.
 - **Kind before strange.** Cosy-uncanny. No jump scares, no glitch effects, nothing that reads as a bug.
 - **Home.** Staying must never read as leaving life or death. Every ending lands on home.
 - **Concrete beats cosmic.** Never "timeline", "multiverse" or "parallel". 17 is the quiet signature; don't point at it.

@@ -35,18 +35,18 @@ These come from Otherwhere, kept on purpose.
 
 ## The day (beats)
 
-About 15–20 minutes, in four beats. Each beat changes the light, opens a little more of the house, and ends with a person testing you. The house is a single-storey weatherboard: kitchen, hall, lounge, the traveller's bedroom, a small laundry, plus the back yard and the front verandah and gate. There's no street to wander.
+About 15–20 minutes, in four beats. The table is the current plan; the times, places and order can move if playtests show a better shape. Each beat changes the light, opens a little more of the house, and ends with a person testing you. The house is a single-storey weatherboard: kitchen, hall, lounge, the traveller's bedroom, a small laundry, plus the back yard and the front verandah and gate. There's no street to wander.
 
 | Beat | Time | Where | What happens | Test |
 | --- | --- | --- | --- | --- |
-| 1. Morning | 7.40 am | Kitchen, then hall and lounge | The card on the table (Otherwhere's welcome). The photo on the fridge: the gate, shut, a bag on the step. **It changes while you aren't looking.** You find out how the traveller lives: the calendar, the shopping list, a nickname written on a mug. | **Val**, next door, over the side fence: "Morning, Sparrow!" She asks about something only the traveller would know. You answer from what you've found. |
+| 1. Morning | 7.40 am | Kitchen, then hall and lounge | The card on the table (Otherwhere's welcome) gives you a reason to look around: learn a few things about them before anyone needs you. The photo on the fridge: the gate, shut, a bag on the step. **It changes while you aren't looking.** You find out how the traveller lives: the calendar, the shopping list, a nickname on a mug. | **Val**, next door, over the side fence, within the first minute or two: "Morning, Sparrow!" She asks about something only the traveller would know. You answer from what you've found. |
 | 2. Midday | 12.30 pm | Back yard, laundry | Small jobs that leave marks (below). The house keeps settling: things drift towards *your* life, not theirs (your handwriting on the list, a song you like on the radio). | **The phone.** Dad: "You remember what you promised?" The answer is in the house, if you looked (the calendar: *Dad. 6. The good plates.*). |
 | 3. Evening | 6.10 pm | Front of the house, the gate | Dad arrives for dinner, as promised. You talk through the flyscreen door at dusk, then on the verandah. (Seen as a silhouette behind the flyscreen, then from behind, in the low sun.) | The test you can't pass: he notices. He doesn't say so yet. |
 | 4. Night | 9.30 pm | Kitchen, lounge | The house is quiet. The traveller rings from their holiday. | The ending choice. |
 
 ### The unseen changes
 
-The "things change while you aren't looking" mechanic carries the story: **the house is slowly getting used to you.** Each change moves the life one small step towards the version where you left: the photo's gate swings open, the mug's nickname becomes your old one, the light's on in the room that was yours at seventeen. There are about six changes in the whole game, and each is noticed in plain words once you've seen it ("The photo on the fridge has changed."), because Aptitude Pending taught us that people miss what AI playtesters catch.
+The "things change while you aren't looking" mechanic carries the story: **the house is slowly getting used to you.** Each change moves the life one small step towards the version where you left: the photo's gate swings open, the mug's nickname becomes your old one, the light's on in the room that was yours at seventeen. There are only a handful in the whole game (around six), so each can be big enough to catch on a phone at a normal distance. The player should get the pleasure of noticing it themselves. A plain-words caption ("The photo on the fridge has changed.") is the fallback for anyone who has looked without seeing, because Aptitude Pending taught us that people miss what AI playtesters catch.
 
 ### Marks (small choices)
 
@@ -78,7 +78,7 @@ The player character has no name and no visible body. Otherwhere appears only as
 ## Mechanics
 
 - **Walk and look**, first person. Desktop: click to look (pointer lock, or drag), WASD or arrow keys, E to look closely. Phone: drag on the left to walk (a stick appears under your thumb), drag on the right to look, tap things to look closely.
-- **Look closely.** Anything you can look closely at shows its name under the crosshair. Every one of them matters to the story, and there are about a dozen in the game.
+- **Look closely.** Things you can look closely at glint softly when you're near, and show their name under the crosshair. Every one of them matters to the story (roughly a dozen in the whole game). A tap on anything else still gets a small visual response, so the game never feels deaf.
 - **Unseen changes.** A change waits until you've looked at the thing once, then happens only while it's out of view.
 - **Tests.** A person asks; you answer from two or three choices, written in the traveller's world ("The good plates", "Sunday tomatoes"). The right answer is in the house. Wrong answers aren't failures: people cover for you, kindly, and it's remembered.
 - **Marks.** Three optional jobs (above), each a single interaction.
@@ -103,6 +103,6 @@ The player character has no name and no visible body. Otherwhere appears only as
 
 ## Risks worth watching
 
-- **Phone controls.** Twin-zone touch is serviceable but fiddly in portrait. Watch real players; tap-to-walk is the fallback (roadmap phase 3).
+- **Phone controls.** The first playtest nearly quit over them (too sensitive, too much pitch). Keep them calm and test every phase on a phone viewport; tap-to-walk is still an option.
 - **Missed changes.** Every change gets a plain-words notice. Test with three friends after phase 4.
 - **The "harder life"** must stay specific and gentle (a row, a gate, a phone call never made), never melodrama.
