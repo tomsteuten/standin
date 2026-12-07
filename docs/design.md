@@ -39,21 +39,30 @@ About 15–20 minutes, in four beats. Each beat changes the light, opens a littl
 
 | Beat | Time | Where | What happens | Test |
 | --- | --- | --- | --- | --- |
-| 1. Morning | 7.40 am | Kitchen, then hall and lounge | The card on the table (Otherwhere's welcome). The photo on the fridge: the gate, shut, a bag on the step. **It changes while you aren't looking.** You find out how the traveller lives: the calendar, the shopping list, a nickname written on a mug. | **Val**, next door, over the side fence: "Morning, Sparrow!" She asks about something only the traveller would know. You answer from what you've found. |
+| 1. Morning | 7.40 am | Kitchen, then the house and back yard | The card on the table (Otherwhere's welcome); reading it opens the hall door. The photo on the fridge: the gate, shut, a bag on the step. **It changes while you aren't looking.** You find out how the traveller lives: the calendar, the shopping list, a nickname written on a mug. | **Val**, next door, over the side fence: "Morning, Sparrow!" She asks about something only the traveller would know. You answer from what you've found. |
 | 2. Midday | 12.30 pm | Back yard, laundry | Small jobs that leave marks (below). The house keeps settling: things drift towards *your* life, not theirs (your handwriting on the list, a song you like on the radio). | **The phone.** Dad: "You remember what you promised?" The answer is in the house, if you looked (the calendar: *Dad. 6. The good plates.*). |
-| 3. Evening | 6.10 pm | Front of the house, the gate | Dad arrives for dinner, as promised. You talk through the flyscreen door at dusk, then on the verandah. (Seen as a silhouette behind the flyscreen, then from behind, in the low sun.) | The test you can't pass: he notices. He doesn't say so yet. |
+| 3. Evening | 6.10 pm | Front of the house, the gate | Dad arrives for dinner, as promised. You talk through the flyscreen door at dusk, then on the verandah. (Seen as a silhouette behind the flyscreen, then from behind, in the low sun.) | The test you can't pass: he notices. He doesn't say so until he leaves, and then only by calling you by your old name. |
 | 4. Night | 9.30 pm | Kitchen, lounge | The house is quiet. The traveller rings from their holiday. | The ending choice. |
 
 ### The unseen changes
 
-The "things change while you aren't looking" mechanic carries the story: **the house is slowly getting used to you.** Each change moves the life one small step towards the version where you left: the photo's gate swings open, the mug's nickname becomes your old one, the light's on in the room that was yours at seventeen. There are about six changes in the whole game, and each is noticed in plain words once you've seen it ("The photo on the fridge has changed."), because Aptitude Pending taught us that people miss what AI playtesters catch.
+The "things change while you aren't looking" mechanic carries the story: **the house is slowly getting used to you.** Each change moves the life one small step towards the version where you left. A change waits until you've looked at the thing once, then happens only while it's out of sight (behind you, or in another room), and is noticed in plain words once you see it, because Aptitude Pending taught us that people miss what AI playtesters catch. The first change waits until you've read the card, so "The house may settle" has been said before anything moves.
+
+| # | Thing | Before | After | Can change from |
+| --- | --- | --- | --- | --- |
+| 1 | The photo on the fridge (kitchen) | The gate shut, a bag on the step | The gate open, no bag | Morning, once the card is read |
+| 2 | The mug (kitchen) | SPARROW | POSSUM, Dad's name for you before the gate | Morning, once the photo is noticed |
+| 3 | The shopping list (kitchen) | Their handwriting | Yours, and "Ring Dad?" added | Midday |
+| 4 | The radio (laundry) | Talkback | A song you wore out at sixteen | Midday |
+| 5 | The lamp in the bedroom, the room that was yours at seventeen | Off | On | Evening |
+| 6 | The photo on the lounge shelf | The traveller and Dad on the step | Dad on his own, waving at whoever's holding the camera | Evening |
 
 ### Marks (small choices)
 
-Three optional jobs. Each changes the life you'll hand back, and each is mentioned once in the ending.
+Three optional jobs. Each changes the life you'll hand back, and each is mentioned once in the ending, in the note you leave.
 
-1. **The gutter** over the back door is full of leaves (Val mentions it). Clear it, or don't.
-2. **The unposted letter** on the hall table, to Dad, in the traveller's handwriting, sealed. Post it, read it, or leave it.
+1. **The gutter** over the back door is full of leaves (Val mentions it). Clear it, or don't. (There's a sparrows' nest in the corner, and you leave it.)
+2. **The unposted letter** on the hall table, to Dad, in the traveller's handwriting, sealed. Take it to give to Dad tonight, open it and read it, or leave it.
 3. **Val's tomatoes** over the fence need water while she's at the doctor's. Water them, or don't.
 
 There's no score. The marks are what the traveller comes home to, and what you take home with you.
@@ -106,3 +115,92 @@ The player character has no name and no visible body. Otherwhere appears only as
 - **Phone controls.** Twin-zone touch is serviceable but fiddly in portrait. Watch real players; tap-to-walk is the fallback (roadmap phase 3).
 - **Missed changes.** Every change gets a plain-words notice. Test with three friends after phase 4.
 - **The "harder life"** must stay specific and gentle (a row, a gate, a phone call never made), never melodrama.
+
+## The script
+
+*Phase 2 (greybox). Every line the player reads, in order. `src/content.ts` holds the same words. People are text for now: each line is its own caption. "→" is what happens next.*
+
+### Beat 1. Morning, 7.40 am
+
+- **The card** (as on the opening card's ticket): *OTHERWHERE TRAVEL CO. · STAND-IN SERVICES / Welcome to No. 17. The traveller will ring tonight. / Keep to their day. If anyone asks, you are them. You very nearly are. / The house may settle while it gets used to you. This is normal. / Further than you'd think.* → The hall door swings open. Caption: *The hall door swings open.*
+- **The hall door**, before the card: *It won't open. A note is taped at eye height: "The card on the table first, please. O.T. Co."*
+- **The calendar**: *A free calendar from the hardware shop. Today's square, in the traveller's handwriting: / Val, doctor 11.30. Water her toms! / Dad. 6. The good plates.*
+- **The mug**: *Hand-painted, a bit wonky: SPARROW. / Underneath, in marker: "For the one who put the nest back. V."* Changed: *It says POSSUM now: Dad's name for you, before the gate.* (the marker line stays). Notice: *The name on the mug has changed.*
+- **The photo on the fridge**: as phase 1. Notice: *The photo on the fridge has changed.*
+- **The shopping list**: *Milk. Bread. Snags for Thursday. Tomato food (Val's). / Small, slanting, careful handwriting: theirs.* Changed (midday): *The same list, in your handwriting now: big, upright, pressing too hard. / At the bottom, someone's added: Ring Dad?* Notice: *The shopping list is in your handwriting now.*
+- **The top cupboard**: *The good plates, with the blue rim, stacked up the back behind the camping ones.* After Dad's call: **Get them down** → *You get the good plates down and set two places.*
+- **Val calls** (once you've noticed the photo, or 40 seconds after the card): caption *"Morning, Sparrow!" Val, next door, is calling over the side fence.* After 30 seconds: *Val's waiting at the side fence, out the back.*
+- **Val** (the sunhat over the fence):
+  - Val: *Morning, Sparrow! Don't mind me, I'm only checking the beans.*
+  - Val: *Here, settle something. Somebody at bowls asked how you got your name, and I went blank. Silly old thing. How did it go?*
+    - **I put the nest back.** → *That's it! Gutter full of leaves, and a nest right in the corner, and you put it back, leaves and all. Soft as butter, you.*
+    - **I was always up with the birds.** → *Ha! You never were. No, love, it was the nest. You put it back in the gutter, leaves and all. Fancy forgetting your own name.*
+    - **I never stopped chirping.** → *Well, that's true enough. But no, it was the nest. You put it back in the gutter, leaves and all. Fancy forgetting your own name.*
+  - Val: *Speaking of gutters, yours is full again. And I'm at the doctor's at half eleven. Would you give my tomatoes a drink? The hose reaches over.*
+  - Val: *Ta, Sparrow. You're a good one.*
+
+### Beat 2. Midday, 12.30 pm
+
+- Card: **12.30 pm** · *Val's car has gone. The sun's straight overhead.*
+- **The gutter**: *Packed with leaves. The ladder's already leaning there.* **Clear it** → *You clear the gutter. In the far corner there's a sparrows' nest, empty for now. You leave it where it is.*
+- **Val's tomatoes**: *Staked and drooping, just over the fence. The hose reaches.* **Water them** → *You give them a long drink over the fence.*
+- **The radio** (laundry): *Talkback, turned low. A man is ringing in about his lemon tree.* Changed: *It's playing a song you wore out at sixteen. Nobody touched the dial.* Notice: *The radio's playing something else now.*
+- **The letter** (hall table): *Sealed and stamped, addressed to Dad in the traveller's handwriting. The stamp is a few years old.* **Take it, for Dad tonight** → *You put it in your pocket.* **Open it** → *Dad, I never said thanks for that night at the gate. You didn't say anything. You just put the kettle on, and left the porch light on till I came in. I think about it more than you'd guess. Sunday? S.*
+- **The phone** rings once you've done a job or seen a change, or after a minute. Caption (and a ring): *The phone is ringing in the hall.*
+  - Dad: *Sparrow? It's Dad. Can't stay long, I'm at the club.*
+  - Dad: *You remember what you promised?*
+    - **Dinner at six. The good plates.** → *Good. I'll bring the pudding. Don't let me leave it in the car.*
+    - **To ring you on Sunday.** → *Ha. That too, probably. No, dinner, love. Six o'clock. And the good plates. I'm not eating off the camping ones again.*
+    - **To fix your gate.** → *My gate's fine. Dinner, love. Six o'clock. And the good plates. I'm not eating off the camping ones again.*
+  - Dad: *Righto. See you at six.* → caption *Dad's coming at six. Until then, the afternoon's yours.* A minute later: *You could sit on the couch till six.*
+- **The couch**: *Saggy in the middle, in the shape of someone who sits here every night.* After the call: **Sit down till six**.
+
+### Beat 3. Evening, 6.10 pm
+
+- Card: **6.10 pm** · *The light's gone gold. Someone's knocking at the front door.* (A knock, captioned.)
+- **The front door**, other times: *Deadlocked. On the key hook, in the traveller's handwriting: Front key: Dad. Use the back.* At night: *Deadlocked again. Dad locked it on his way out.*
+- **Answer the door**: *Dad's on the other side of the flyscreen, dark against the low sun.*
+  - Dad: *There you are. I've got my key. I just thought I'd knock. Felt like a knocking sort of night.*
+    - **Come in, Dad.** → *In a minute. Come and sit out the front with me first. Look at that sky.*
+    - **Let's sit out the front first.** → *Just what I was going to say. Look at that sky.*
+  - → He sits on the verandah step. Caption: *Dad's sitting on the verandah step.*
+- **Sit with Dad**:
+  - Dad: *Funny. I came up the path and thought, that's the gate. I hadn't thought about that gate in years.*
+  - Dad: *You remember what I said to you that night? At the gate?*
+    - **Nothing. You put the kettle on.** → *That's right. I didn't say a thing.*
+    - **Something about the porch light.** → *Was it? Maybe it was.*
+    - **I don't remember.** → *No. Nor do I, some days.*
+  - *He looks at you a moment too long. Then he looks back at the street.*
+  - If you took the letter: **Give him the letter** → *He turns it over, sees the handwriting, and puts it in his shirt pocket. "I'll read it at home."* or **Keep it** (it goes back on the hall table).
+  - Dad: *Come on, then. I'm starving.*
+- Card: **Dinner** · *You eat off the good plates, the ones with the blue rim.* (or *You eat off the camping plates. He doesn't say a word about it.*) · *He tells you about the bowls club, and you laugh in the right places.* · *At nine he goes. At the gate he turns round.* · *"Night, Possum."* · *Possum. Nobody's called you that since you were seventeen.*
+- **The lamp** (bedroom): *Off. The room was yours at seventeen: same window, same crack in the ceiling. The posters are theirs.* Changed: *The lamp is on. You didn't turn it on.* Notice: *The lamp's on in the bedroom.*
+- **The photo on the shelf** (lounge): *The traveller and Dad on the verandah step, squinting into the sun, a cricket bat across their knees.* Changed: *The same step. Dad's on his own now, waving at whoever's holding the camera.* Notice: *The photo on the shelf has changed.*
+- **The front gate**: *Shut. The same gate as the photo on the fridge, a few coats of paint later.*
+
+### Beat 4. Night, 9.30 pm
+
+- Card: **9.30 pm** · *Dad's gone home. The house is quiet.* The phone rings a few seconds later.
+- **The traveller**:
+  - The traveller: *It's me. Well. You know.*
+  - The traveller: *I'm a bit sunburnt. It's lovely here. How was today? Did Dad come?*
+    - **He came. We had dinner.** → *Good. He likes Thursdays.*
+    - **I think he knew.** → *Course he did. He always knows. I bet he was kind about it.*
+  - The traveller: *Listen. Otherwhere have offered me an extension. A few more days, complimentary.*
+  - The traveller: *Should I?*
+    - **Come home.** → *Yeah. Yeah, I think so too. I'll be home in the morning.*
+    - **Stay as long as you like.** → *Really? Oh, thank you. I'll ring Dad on Sunday myself. Leave the porch light on for me?*
+
+### The endings
+
+- **The note** (both): *You write them a note and leave it under the mug.* Then one line per mark: *The gutter's clear. There's a nest in the corner. I left it.* / *The gutter's still full. Sorry.* · *Val's tomatoes had a drink.* / *I forgot Val's tomatoes.* · *Dad has your letter. It's in his shirt pocket.* / *I opened your letter to Dad. I'm sorry.* / *Your letter to Dad is still on the hall table.* · and, if a test went wrong: *Val thinks you've forgotten how you got your name.* · *Dad had to remind me about dinner.* · Signed: *Thanks for the loan of your day.*
+- **Come home**: card **Morning** · *The traveller's taxi is due at nine. Dad's on the verandah before eight, with two coffees.*
+  - Dad: *I knew at dinner, you know. You've got your old voice back. The one from before you went inside that day.*
+  - Dad: *I'm not cross. I'm glad I got to hear it.*
+  - Dad: *That's the only difference, I reckon. One night at the gate, and a phone call nobody made.*
+  - Dad: *Wherever you're going back to, is your dad still around?*
+    - **Yes.** → *Then ring him. He'll want to hear that voice too.*
+    - **I don't know.** → *Ring and find out. He'll want to hear that voice too.*
+  - → **Your own front gate** (a small scene): caption *Your own front gate. A harder street than theirs.* **Go in** → card **Home** · *You go in. The phone's on the bench.* · *You ring your dad.*
+- **Stay as long as you like**: card **The porch light** · *You leave the porch light on for them, the way someone once left it on for you.* → card **Next evening** · *Dad drops round with the pudding dish. He doesn't come in. At the gate he says:* · *"One night at a gate, and a phone call nobody made. That's all it ever was."* · *"Whichever one of you is in there, ring me Sunday."* → card **Otherwhere Travel Co.** · *A return is always available.* · *They'll be home soon. So will you.*
+
