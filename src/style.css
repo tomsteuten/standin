@@ -39,6 +39,8 @@ button.quiet { background: transparent; color: var(--ink); border-color: rgb(47 
 #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgb(255 255 255 / 0.7); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); pointer-events: none; transition: transform 0.15s; }
 /* On a target it opens into a ring, so it never hides what you're looking at (the photo's bag). */
 #crosshair.on { transform: scale(2.6); background: transparent; box-shadow: 0 0 0 1.2px rgb(255 255 255 / 0.95), 0 0 0 2px rgb(0 0 0 / 0.25); }
+/* Phones tap things directly; the dot would only sit over what you're looking at. */
+body.touch #crosshair { display: none; }
 .pill { position: fixed; left: 50%; top: calc(50% + 64px); transform: translateX(-50%); background: rgb(251 246 234 / 0.94); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
 .caption { pointer-events: none; position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; width: max-content; max-width: min(92vw, 36rem); padding: 0.6em 1.1em; background: rgb(20 18 16 / 0.82); color: #fff; border-radius: 8px; font-size: 1.05rem; text-align: center; }
 .toast { position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 70px)); transform: translateX(-50%); margin: 0; width: max-content; max-width: min(92vw, 36rem); padding: 0.5em 1em; background: rgb(251 246 234 / 0.92); border-radius: 8px; font-size: 0.95rem; text-align: center; box-shadow: var(--shadow); pointer-events: none; }
