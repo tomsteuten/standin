@@ -5,7 +5,10 @@ export type Hook = {
     photoChanged: boolean; noticedPhoto: boolean; sawPhoto: boolean; readCard: boolean;
     finds: string[]; valAnswer: string | null;
   };
-  player: { x: number; z: number; yaw: number; pitch: number; enabled: boolean };
+  player: { x: number; z: number; yaw: number; pitch: number; enabled: boolean; onRoute: boolean };
+  settings: { walk: 'tap' | 'stick'; reducedMotion: boolean; sound: boolean };
+  floorScreenPos(x: number, z: number): { x: number; y: number } | null;
+  walkable(x: number, z: number): boolean;
   target: string | null;
   val: string;
   glints: string[];
@@ -105,4 +108,33 @@ export async function touchDrag(page: Page, from: [number, number], to: [number,
     if (holdMs) (window as unknown as { __standin: { step(s: number): void } }).__standin.step(holdMs / 1000);
     fire('touchend', to[0], to[1]);
   }, { from, to, steps, holdMs, id });
+}
+
+/** A quick one-finger tap on the canvas, with touch events (as a phone sends them). */
+export async function touchTap(page: Page, x: number, y: number, id = 11) {
+  await page.evaluate(({ x, y, id }) => {
+    const c = document.getElementById('scene')!;
+    const t = new Touch({ identifier: id, target: c, clientX: x, clientY: y });
+    c.dispatchEvent(new TouchEvent('touchstart', { touches: [t], changedTouches: [t], bubbles: true, cancelable: true }));
+    c.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t], bubbles: true, cancelable: true }));
+  }, { x, y, id });
+}
+
+/** Tap a point on the floor (three.js x, z), as seen from where you stand. */
+export async function tapFloor(page: Page, x: number, z: number) {
+  const p = await H(page, (h, a) => h.floorScreenPos(a[0], a[1]), [x, z] as [number, number]);
+  if (!p) throw new Error(`floor point ${x}, ${z} is behind you`);
+  await touchTap(page, p.x, p.y);
+}
+
+/** Step game time until a tapped walk has finished. Returns where you were at each step. */
+export async function walkUntilArrived(page: Page, maxSeconds = 12) {
+  return H(page, (h, max) => {
+    const track: [number, number][] = [];
+    for (let t = 0; t < max && h.player.onRoute; t += 0.1) {
+      h.step(0.1);
+      track.push([h.player.x, h.player.z]);
+    }
+    return track;
+  }, maxSeconds);
 }

@@ -51,13 +51,18 @@ body.touch #crosshair { display: none; }
 .panel { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); background: var(--paper); padding: 14px 16px; border-radius: var(--radius); box-shadow: var(--shadow); }
 .panel label { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
 .panel input { width: 22px; height: 22px; accent-color: var(--teal); }
+.panel fieldset { border: 0; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid rgb(47 43 40 / 0.15); }
+.panel legend { padding: 0; font-weight: 600; font-size: 0.95rem; }
 .panel.end { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(92vw, 26rem); padding: 22px; font-family: var(--font); }
 .panel.end h2 { margin: 0 0 0.3em; font-weight: 400; }
 
 /* The walking stick: resting bottom left on touch screens, under the thumb while walking. */
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.7); background: rgb(30 26 22 / 0.18); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18); pointer-events: none; opacity: 0; transition: opacity 0.15s; }
-body.touch #stick { opacity: 0.6; }
-body.touch #stick.on, #stick.on { opacity: 1; }
+/* Only in stick mode: a faint resting circle bottom left, which jumps to wherever the thumb lands. */
+#stick { display: none; }
+body.stick #stick { display: block; }
+body.touch.stick #stick { opacity: 0.4; }
+body.touch.stick #stick.on, #stick.on { opacity: 1; }
 #stick .knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: rgb(255 255 255 / 0.75); transform: translate(-50%, -50%); }
 
 /* The goal: what you know about them */

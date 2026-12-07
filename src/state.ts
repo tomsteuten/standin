@@ -1,5 +1,6 @@
 // Progress and settings, saved in localStorage. Nothing leaves the browser.
 import { FINDS, VAL, type FindId, type ValAnswer } from './content';
+import type { WalkMode } from './player';
 
 export const SAVE_VERSION = 2;
 const KEY = 'standin.save.v2';
@@ -26,6 +27,8 @@ export interface State {
 export interface Settings {
   sound: boolean;
   reducedMotion: boolean;
+  /** On a touch screen: tap where you want to go, or a floating stick. */
+  walk: WalkMode;
 }
 
 export function fresh(): State {
@@ -63,9 +66,9 @@ export function loadSettings(): Settings {
   const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
-    if (s && bool(s.sound) && bool(s.reducedMotion)) return s;
+    if (s && bool(s.sound) && bool(s.reducedMotion)) return { sound: s.sound, reducedMotion: s.reducedMotion, walk: s.walk === 'stick' ? 'stick' : 'tap' };
   } catch { /* ignore */ }
-  return { sound: true, reducedMotion: prefersReduced };
+  return { sound: true, reducedMotion: prefersReduced, walk: 'tap' };
 }
 
 export function saveSettings(s: Settings): void {

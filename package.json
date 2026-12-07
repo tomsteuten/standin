@@ -1,7 +1,7 @@
 {
   "name": "stand-in",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Stand-In: a short first-person story game set in one house in Australian suburbia.",
   "scripts": {
