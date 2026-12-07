@@ -1,5 +1,6 @@
-// Room tone, made in the browser (no files): a fridge hum and the hush of a suburban morning.
-// Starts only after the player's first click or tap. Carries no story information, so it needs no caption.
+// Sound, made in the browser (no files). Starts only after the player's first click or tap.
+// Room tone (a fridge hum, the hush outside) carries no story information, so it needs no caption.
+// The phone and the knock do: the story always shows a caption for them too (CAPTIONS in content.ts).
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -62,4 +63,51 @@ function buildRoomTone(ac: AudioContext, out: AudioNode): void {
   ng.gain.value = 0.35;
   src.connect(lp).connect(ng).connect(out);
   src.start();
+}
+
+// ------------------------------------------------------------------ the phone and the door
+let ringTimer = 0;
+/** An Australian landline ring (400 + 425 Hz, ring-ring, pause), until stopped. */
+export function ring(on: boolean): void {
+  clearInterval(ringTimer);
+  if (!on) return;
+  const burst = () => {
+    if (!ctx || !master) return;
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(master);
+    for (const f of [400, 425]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = f;
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 1.1);
+    }
+    for (const [a, b] of [[0, 0.4], [0.6, 1.0]]) {
+      g.gain.setValueAtTime(0.06, t + a);
+      g.gain.setValueAtTime(0, t + b);
+    }
+  };
+  burst();
+  ringTimer = window.setInterval(burst, 3000);
+}
+
+/** Three knocks on a wooden door. */
+export function knock(): void {
+  if (!ctx || !master) return;
+  const t0 = ctx.currentTime + 0.05;
+  for (let i = 0; i < 3; i++) {
+    const t = t0 + i * 0.32;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.16);
+  }
 }

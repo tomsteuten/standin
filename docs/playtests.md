@@ -2,16 +2,20 @@
 
 Newest first. Keep each one short: who, what they did, what they understood, what we changed because of it.
 
-## Next human playtest: what to watch for (v0.2.0)
+## Next human playtest: what to watch for (v0.3.0, the whole day)
 
-Ask three friends to play on their own phones, in silence, for as long as they like. Don't explain anything. Then ask them to **explain it in two sentences**. Watch for:
+Ask three friends to play on their own phones, in portrait, in silence, start to finish (about 15–20 minutes). Don't explain anything. Note where each one is at 1, 3, 5 and 10 minutes. Then ask them to **explain it in two sentences**. Watch for:
 
-1. **The camera.** Do they ever end up staring at the ceiling or floor, or reach for the Level button? Do they find the walking circle without being told?
-2. **The first minute.** Do they read the ticket's "learn a few things about them" and start looking around, or wander? Do they notice the count at the top left (and tap it)?
-3. **Glints and taps.** Do they tap things that glint? Do they tap decoration, and does the ripple or "A bit closer" stop them feeling ignored?
-4. **Val.** Do they hear (read) "Morning, Sparrow!" and go to the window by themselves? Do they realise *they* are Sparrow? Which answer do they pick, and do they know where the answer was?
-5. **The photo.** Do they notice the gate and the bag **without** the caption? (If the caption appears, they missed it.) Where were they standing when they saw it?
-6. **The question.** In their two sentences, does anything like "will anyone notice?" or "pretending to be someone" come up? Do they mention Val by name?
+1. **Walking.** Do they tap the floor to walk without being told twice? Do they ever fight it (tap, tap, tap in a corner; walking somewhere they didn't mean)? Does anyone find the stick in settings, and prefer it? Do they ever get stuck on a doorway or behind the table?
+2. **The first minute.** Do they read the ticket's "learn a few things about them" and look around? Do they tap the glints, and the count at the top left?
+3. **Val.** Do they go to the window when she calls, and realise *they* are Sparrow? Which answer do they pick, and do they know it was on the calendar?
+4. **The changes.** Which of the six do they catch *without* a caption (the photo, the mug, the list, the radio, the lamp, the shelf photo)? Which captions did they see (each one means a miss)?
+5. **Midday.** Does the "12.30 pm" card arrive at a moment that feels natural, or does it cut something off? Do they find the back door, the gutter and the tomatoes? Do they answer the phone, and does Dad's question feel answerable?
+6. **The couch.** Do they work out "sit down till six" on their own, or wait? (The hint comes after a minute.)
+7. **Evening.** Do they find the front door when Dad knocks? Does the verandah scene land: do they say anything about Dad knowing?
+8. **The ending.** Which do they choose, and why? Does "your own front gate" read as *their* life, and as home?
+9. **The question.** In their two sentences, does "will anyone notice?" or "pretending to be someone" come up? Do they name Val and Dad? Do they mention the gate?
+10. **Length and boredom.** Any stretch where they wander with nothing to do? Where did they nearly stop?
 
 ## 2. The owner, Android phone, v0.2.0 (7 December 2026)
 

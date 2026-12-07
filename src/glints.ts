@@ -32,14 +32,19 @@ function glintTexture(): THREE.Texture {
 export class Glints {
   private sprites = new Map<string, THREE.Sprite>();
   private time = 0;
+  private mat: THREE.SpriteMaterial;
 
-  constructor(scene: THREE.Scene, boxes: Map<string, THREE.Mesh>, offset: Record<string, number> = {}) {
-    const mat = new THREE.SpriteMaterial({
+  constructor(private scene: THREE.Scene) {
+    this.mat = new THREE.SpriteMaterial({
       map: glintTexture(), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     });
-    let i = 0;
+  }
+
+  /** Glints for a room's things (skipping any listed), each near the top of its hit box unless offset. */
+  add(boxes: Map<string, THREE.Mesh>, offset: Record<string, number> = {}, skip: string[] = []): void {
     for (const [id, mesh] of boxes) {
-      const s = new THREE.Sprite(mat.clone());
+      if (skip.includes(id) || this.sprites.has(id)) continue;
+      const s = new THREE.Sprite(this.mat.clone());
       // Near the top of the thing by default, so the glint never hides what it's on (the photo's bag).
       const box = new THREE.Box3().setFromObject(mesh);
       box.getCenter(s.position);
@@ -47,8 +52,8 @@ export class Glints {
       s.scale.setScalar(SIZE);
       s.renderOrder = 10;
       s.visible = false;
-      s.userData.phase = i++ * 1.7;
-      scene.add(s);
+      s.userData.phase = this.sprites.size * 1.7;
+      this.scene.add(s);
       this.sprites.set(id, s);
     }
   }

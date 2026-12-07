@@ -2,7 +2,7 @@
 // Usage: npm run build && npm run shots [-- --scale 2]   -> shots/*.png
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 
 const scale = Number(process.argv[process.argv.indexOf('--scale') + 1]) || 1;
 mkdirSync('shots', { recursive: true });
@@ -65,13 +65,14 @@ try {
     await shot('calendar');
     await page.click('#insp-close');
     // Val arrives at the fence.
-    await ev(() => { window.__standin.playTime = 30; window.__standin.valArrives(); window.__standin.place(0.1, 0.4, 0); window.__standin.lookAtThing('window'); });
+    await ev(() => { window.__standin.playTime = 30; window.__standin.valArrives(); window.__standin.step(0.2); window.__standin.place(0.1, 0.4, 0); window.__standin.lookAtThing('window'); });
     await shot('val-at-fence', 900);
     await ev(() => window.__standin.inspect('window'));
+    await page.click('#talk-next');
     await shot('val-talk');
     await page.locator('#talk-choices button').first().click();
     await shot('val-reply', 300);
-    await page.locator('#talk-choices button').first().click();
+    for (let i = 0; i < 3; i++) await page.click('#talk-next');
     // Back to the fridge at normal distance: the change should be visible without a caption.
     await ev(() => { window.__standin.place(0.7, 0.2, 0); window.__standin.lookAtThing('photo'); });
     await shot('fridge-changed', 600);
@@ -81,8 +82,52 @@ try {
     await page.click('#goal');
     await shot('notes');
     await page.click('#insp-close');
+    // The card opens the hall door; the hall from the kitchen.
+    await ev(() => window.__standin.inspect('card'));
+    await shot('card');
+    await page.click('#insp-close');
+    await ev(() => { window.__standin.step(1); window.__standin.place(-0.6, 0.85, Math.PI / 2); });
+    await shot('hall-door-open', 500);
+    // The rest of the day, opened with ?beat=N.
+    const beat = async (n, label, setup) => {
+      await page.goto(`${URL}?beat=${n}`);
+      await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
+      await page.click('#begin');
+      await shot(`beat${n}-card`, 300);
+      await page.click('#card-go');
+      await ev(setup);
+      await shot(label, 700);
+    };
+    await beat(2, 'midday-back-step', () => {});
+    await ev(() => { window.__standin.place(4.6, -3.2, 0); window.__standin.lookAtThing('tomatoes'); });
+    await shot('midday-tomatoes', 500);
+    await ev(() => { window.__standin.place(-3.0, 4.6, 0); window.__standin.lookAtThing('phone'); });
+    await shot('hall-phone', 500);
+    await beat(3, 'evening-front-door', () => { window.__standin.place(-2.86, 3.4, Math.PI); });
+    await ev(() => window.__standin.inspect('frontdoor'));
+    await shot('evening-flyscreen', 400);
+    await page.click('#talk-next');
+    await page.locator('#talk-choices button').first().click();
+    await page.click('#talk-next');
+    await ev(() => { window.__standin.place(-3.6, 6.4, 0); window.__standin.lookAtThing('dad'); });
+    await shot('evening-dad-step', 600);
+    await beat(4, 'night-kitchen', () => {});
     await ctx.close();
     console.log(`shots: ${name} done`);
+  }
+  // One contact sheet per viewport, so a quick check is one image (open full-size shots only where needed).
+  const sharp = (await import('sharp')).default;
+  for (const [name] of runs) {
+    const re = new RegExp(`^${name}-(\\d+)-.*\\.png$`);
+    const files = readdirSync('shots').filter((f) => re.test(f)).sort((a, b) => Number(a.match(re)[1]) - Number(b.match(re)[1]));
+    if (!files.length) continue;
+    const w = name === 'phone' ? 156 : 320;
+    const metas = await Promise.all(files.map((f) => sharp(`shots/${f}`).resize({ width: w }).png().toBuffer({ resolveWithObject: true })));
+    const cols = name === 'phone' ? 8 : 5;
+    const h = Math.max(...metas.map((m) => m.info.height));
+    const sheet = sharp({ create: { width: cols * w, height: Math.ceil(files.length / cols) * h, channels: 3, background: '#222' } });
+    await sheet.composite(metas.map((m, i) => ({ input: m.data, left: (i % cols) * w, top: Math.floor(i / cols) * h }))).png().toFile(`shots/sheet-${name}.png`);
+    console.log(`shots: sheet-${name}.png (${files.length} shots)`);
   }
 } finally {
   await browser.close();

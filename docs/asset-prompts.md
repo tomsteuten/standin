@@ -18,23 +18,10 @@ Use the same chat, straight after the first, so it matches:
 
 ## Voices
 
-### Val (phase 2 lines; text and captions in the game for now)
+**Not yet.** The script will change after the whole-day playtest (phase 3); record voices once it has settled in phase 4. The full script, speaker by speaker, is in `docs/design.md` under "The script". Phase 4 writes `docs/voice-script.md` from it: line, speaker, a short voice description and a target filename.
 
-Voice prompt (ElevenLabs voice design): *A warm Australian woman in her seventies, a neighbour calling over a side fence on a sunny morning. Cheerful, a little nosy, broad but gentle suburban Australian accent, unhurried, fond. Recorded outdoors at a slight distance.*
+Voice descriptions so far (ElevenLabs voice design):
 
-Save each line as `assets/raw/val_<n>.mp3` (the next session wires them up with captions):
-
-1. `val_1` "Morning, Sparrow!"
-2. `val_2` "Sparrow? I can see you in there, love."
-3. `val_3` "Yoo-hoo! Over the fence!"
-4. `val_4` "There you are! You look like you slept in a hedge."
-5. `val_5` "Is your dad still coming for his tea tonight? What time's he due?"
-6. `val_6` "The good plates! He'll be chuffed to bits."
-7. `val_7` "He's been on about tonight all week. Don't let him near the washing-up."
-8. `val_8` "Six, love. It's on your calendar. I watched you write it."
-9. `val_9` "...You sound a bit far away this morning. Did you sleep?"
-10. `val_10` "Is he! Six o'clock, you goose. You've had it circled for a fortnight."
-11. `val_11` "You all right, Sparrow? You don't sound like yourself."
-12. `val_12` "Right. Doctor's at twelve. And mind that gutter, it's full again."
-
-Dad's lines arrive in phase 4.
+- **Val**: *A warm Australian woman in her seventies, a neighbour calling over a back fence on a sunny morning. Cheerful, a little nosy, broad but gentle suburban Australian accent, unhurried, fond. Recorded outdoors at a slight distance.*
+- **Dad**: *An Australian man in his late sixties, retired, a bowls-club regular. Dry, kind, a man of few words who means them; a little gruff on the phone, softer in person.*
+- **The traveller**: *The player's own age, Australian, relaxed and a bit sunburnt, ringing from a holiday. Sounds like someone who got lucky and doesn't quite know it.*

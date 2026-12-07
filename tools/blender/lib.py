@@ -8,7 +8,12 @@ Conventions (read by the game, see src/world/loadRoom.ts):
   * COL_*       invisible collision boxes (axis-aligned, read as Box3).
   * INT_<id>    invisible hit boxes for things the player can inspect.
   * SWAP_<id>   meshes whose texture the game swaps at runtime (unlit).
-  * SPAWN       an empty marking where the player starts and which way they face.
+  * SPAWN       an empty marking where the player starts and which way they face (SPAWN_<id>: other places).
+  * DOOR_<id>   a door the game swings open; its origin is the hinge.
+  * ACTOR_<id>  a person (a hat, a silhouette) the game shows, hides and moves, with its INT_<id>.
+  * LAMP_<id>   a lamp the game switches on and off.
+  * PROP_<id>   a small thing the game can take away (the letter).
+  * GREY_*      unbaked greybox geometry, lit by the game.
 """
 import math
 import os
@@ -212,9 +217,46 @@ def helper_box(name, x0, y0, z0, x1, y1, z1, extras=None):
     return o
 
 
-def spawn(x, y, yaw_deg):
+def set_origin(o, loc):
+    """Move an object's origin (its pivot in the game) without moving its geometry."""
+    bpy.context.scene.cursor.location = loc
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    return o
+
+
+def prism(name, x0, y0, x1, y1, z0, z1, along="x", material=None):
+    """A gable roof: footprint x0..x1, y0..y1, eaves at z0, ridge at z1 running along X or Y."""
+    if along == "x":
+        ym = (y0 + y1) / 2
+        v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, ym, z1), (x1, ym, z1)]
+        f = [(0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5), (0, 3, 2, 1)]
+    else:
+        xm = (x0 + x1) / 2
+        v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (xm, y0, z1), (xm, y1, z1)]
+        f = [(1, 2, 5, 4), (3, 0, 4, 5), (0, 1, 4), (2, 3, 5), (0, 3, 2, 1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(v, [], f)
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    _link(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if material:
+        o.data.materials.append(material)
+    return o
+
+
+def spawn(x, y, yaw_deg, name="SPAWN"):
     """yaw_deg: 0 = facing north (+Y in Blender), 90 = facing west."""
-    e = bpy.data.objects.new("SPAWN", None)
+    e = bpy.data.objects.new(name, None)
     e.location = (x, y, 0)
     e["yaw"] = yaw_deg
     return _link(e)

@@ -18,6 +18,7 @@ Stand-In is a short (15–20 minute), first-person, cosy-uncanny story game in t
 
 - The owner drives work with one-line prompts such as **"Do phase N and merge."** That is authorisation to build, test, open a PR and **merge it into `main`** once build and tests pass. The merge deploys.
 - The owner tests on an **Android phone**. Batch any real questions into **one** set at the start; otherwise decide, and list your choices in the report.
+- Only one session works on the repo at a time; a review session is read-only unless told otherwise.
 - Usage is limited: one phase per session, small preview renders while iterating, no parallel agents unless needed. If you're near the limit, stop at a clean point, push, and write `docs/next.md`.
 - **Final report:** what's playable (in plain words); what was cut or changed, and why; test results; what to check on the phone; any image or voice prompts for the owner; the next phase's one-line prompt.
 
@@ -84,4 +85,4 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 
 ## Playtest switches
 
-None yet. Add `?beat=N` in phase 4 so any beat can be opened directly.
+`?beat=N` (2, 3 or 4) opens the day at the start of that beat, as if the earlier beats went the expected way. `?beat=1` is a fresh morning. A restart drops the switch.
