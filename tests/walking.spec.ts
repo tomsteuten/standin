@@ -221,9 +221,12 @@ test.describe('desktop', () => {
     await begin(page);
     await page.mouse.click(320, 180);
     await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('scene');
-    const before = await P(page);
-    await page.evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { movementX: 30, movementY: -25 })));
-    const after = await P(page);
+    // Sample just this event, so the browser's pointer-lock recenter cannot land between reads.
+    const { before, after } = await H(page, (h) => {
+      const before = h.player;
+      window.dispatchEvent(new MouseEvent('mousemove', { movementX: 30, movementY: -25 }));
+      return { before, after: h.player };
+    });
     expect(after.yaw).toBeLessThan(before.yaw);
     expect(after.pitch).toBeGreaterThan(before.pitch);
   });
