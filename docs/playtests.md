@@ -13,6 +13,12 @@ Ask three friends to play on their own phones, in silence, for as long as they l
 5. **The photo.** Do they notice the gate and the bag **without** the caption? (If the caption appears, they missed it.) Where were they standing when they saw it?
 6. **The question.** In their two sentences, does anything like "will anyone notice?" or "pretending to be someone" come up? Do they mention Val by name?
 
+## 2. The owner, Android phone, v0.2.0 (7 December 2026)
+
+A short verdict: **looking around is okay now; moving is difficult and irritating.** The phone controls overall were "terrible".
+
+**What we took from it:** walking is the problem now, not looking. Phase 3 starts with movement (`docs/next.md`): tap-to-walk, a better stick, and tests that walk real routes with touch.
+
 ## 1. Muse, phone, v0.1.0 (7 December 2026)
 
 A live seven-minute session on a phone, played as a bored, sceptical first-time player. They finished the slice.
