@@ -44,6 +44,19 @@ About 15–20 minutes, in four beats. The table is the current plan; the times, 
 | 3. Evening | 6.10 pm | Front of the house, the gate | Dad arrives for dinner, as promised. You talk through the flyscreen door at dusk, then on the verandah. (Seen as a silhouette behind the flyscreen, then from behind, in the low sun.) | The test you can't pass: he notices. He doesn't say so yet. |
 | 4. Night | 9.30 pm | Kitchen, lounge | The house is quiet. The traveller rings from their holiday. | The ending choice. |
 
+### The first minutes (beat 1 opening, built in phase 2)
+
+The first playtest nearly quit in the first three minutes: a pretty, empty room with no reason to look around. So the morning now opens like this.
+
+1. **The ticket** adds one line before its last: *"Learn a few things about them before anyone needs you."* On screen, a quiet count, **About them 0/4**, opens the list of what you know.
+2. **Four things tell you about them.** Each glints softly when you're near, and each adds a line to what you know:
+   - the **mug** by the kettle, painted SPARROW → *Someone calls them Sparrow.* (Val's greeting; later the nickname changes.)
+   - the **calendar**, today circled: *"Dad. 6. The good plates."* → *Dad's coming at six tonight.* (Val's question now; Dad's call at midday.)
+   - the **shopping list**, in their rounder handwriting: milk, bread, cream (Dad), STAMPS for the letter, water Val's tomatoes. (The letter and the tomatoes are marks; the handwriting drifts towards yours later.)
+   - the **photo** on the fridge, gate shut, bag on the step → *They kept a photo of the morning they stayed.* (The first unseen change.)
+3. **Val arrives before you're ready**, within the first minute: her sunhat bobs along above the side fence and she calls through the open window, *"Morning, Sparrow!"* She keeps calling, kindly, until you come to the window. Then she asks one thing: is your dad still coming tonight, and what time? The answer is on the calendar. A wrong or blank answer isn't a failure: she covers for you ("It's on your calendar. I watched you write it.") and says you don't sound yourself. That's the first time the game asks *will anyone notice?* out loud. She leaves for the doctor's, mentioning the gutter. Her answer is remembered.
+4. **The photo changes while you're looking at the calendar** (opposite wall). Turn back and the gate is open, the bag gone. The photo is big enough now to see it from a few steps away. The caption is only a fallback for someone who has stood looking at it for a while.
+
 ### The unseen changes
 
 The "things change while you aren't looking" mechanic carries the story: **the house is slowly getting used to you.** Each change moves the life one small step towards the version where you left: the photo's gate swings open, the mug's nickname becomes your old one, the light's on in the room that was yours at seventeen. There are only a handful in the whole game (around six), so each can be big enough to catch on a phone at a normal distance. The player should get the pleasure of noticing it themselves. A plain-words caption ("The photo on the fridge has changed.") is the fallback for anyone who has looked without seeing, because Aptitude Pending taught us that people miss what AI playtesters catch.
@@ -77,7 +90,7 @@ The player character has no name and no visible body. Otherwhere appears only as
 
 ## Mechanics
 
-- **Walk and look**, first person. Desktop: click to look (pointer lock, or drag), WASD or arrow keys, E to look closely. Phone: drag on the left to walk (a stick appears under your thumb), drag on the right to look, tap things to look closely.
+- **Walk and look**, first person. Desktop: click to look (pointer lock, or drag), WASD or arrow keys, click or E to look closely. Phone: a resting circle at bottom left walks (it follows your thumb within the lower-left area), a drag anywhere else looks, a tap looks closely. Looking is calm: low sensitivity, the view can't tip far up or down, it drifts back to level as you walk, and a **Level** button resets it.
 - **Look closely.** Things you can look closely at glint softly when you're near, and show their name under the crosshair. Every one of them matters to the story (roughly a dozen in the whole game). A tap on anything else still gets a small visual response, so the game never feels deaf.
 - **Unseen changes.** A change waits until you've looked at the thing once, then happens only while it's out of view.
 - **Tests.** A person asks; you answer from two or three choices, written in the traveller's world ("The good plates", "Sunday tomatoes"). The right answer is in the house. Wrong answers aren't failures: people cover for you, kindly, and it's remembered.
