@@ -47,16 +47,16 @@ export const INSPECT: Record<InspectId, Inspectable> = {
   },
   photo: {
     title: 'A photo on the fridge',
-    body: ['The front gate of No. 17, shut. A packed bag sits on the verandah step, waiting for someone who went back inside.'],
+    body: ['The front gate of No. 17, shut. A packed bag sits on the verandah, waiting for someone who went back inside.'],
     note: 'They kept a photo of the morning they stayed.',
     image: 'img/photo_gate_stayed.webp',
-    alt: 'A faded photo of a cream weatherboard house behind a picket fence. The gate is shut. A red bag sits on the verandah step.',
+    alt: 'A faded photo of a cream weatherboard house behind a picket fence. The gate is shut. A red bag sits on the verandah.',
   },
   photo_changed: {
     title: 'The photo on the fridge',
     body: ['The same photo. The gate is open now, and the bag is gone.'],
     image: 'img/photo_gate_left.webp',
-    alt: 'The same faded photo. The gate stands open and the verandah step is empty.',
+    alt: 'The same faded photo. The gate stands open and the verandah is empty.',
   },
   mug: {
     title: 'A mug by the kettle',

@@ -1,7 +1,8 @@
 // Progress and settings, saved in localStorage. Nothing leaves the browser.
+import { FINDS, VAL, type FindId, type ValAnswer } from './content';
 
-export const SAVE_VERSION = 1;
-const KEY = 'standin.save.v1';
+export const SAVE_VERSION = 2;
+const KEY = 'standin.save.v2';
 const SETTINGS_KEY = 'standin.settings.v1';
 
 export interface State {
@@ -14,6 +15,10 @@ export interface State {
   photoChanged: boolean;
   /** The player has noticed the change. */
   noticedPhoto: boolean;
+  /** Things about the traveller the player has looked at closely, in the order found. */
+  finds: FindId[];
+  /** How the player answered Val over the fence (null: not yet). */
+  valAnswer: ValAnswer | null;
   pos: [number, number];
   yaw: number;
 }
@@ -24,7 +29,7 @@ export interface Settings {
 }
 
 export function fresh(): State {
-  return { v: SAVE_VERSION, started: false, readCard: false, sawPhoto: false, photoChanged: false, noticedPhoto: false, pos: [0, 0], yaw: 0 };
+  return { v: SAVE_VERSION, started: false, readCard: false, sawPhoto: false, photoChanged: false, noticedPhoto: false, finds: [], valAnswer: null, pos: [0, 0], yaw: 0 };
 }
 
 const bool = (x: unknown): x is boolean => typeof x === 'boolean';
@@ -32,11 +37,15 @@ const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinit
 
 export function restore(): State {
   try {
+    localStorage.removeItem('standin.save.v1'); // old format: start fresh
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (
       s && s.v === SAVE_VERSION && bool(s.started) && bool(s.readCard) && bool(s.sawPhoto) &&
       bool(s.photoChanged) && bool(s.noticedPhoto) && Array.isArray(s.pos) && s.pos.length === 2 &&
-      num(s.pos[0]) && num(s.pos[1]) && num(s.yaw)
+      num(s.pos[0]) && num(s.pos[1]) && num(s.yaw) &&
+      Array.isArray(s.finds) && s.finds.length <= FINDS.length &&
+      s.finds.every((f: unknown) => (FINDS as readonly unknown[]).includes(f)) && new Set(s.finds).size === s.finds.length &&
+      (s.valAnswer === null || VAL.choices.some((c) => c.id === s.valAnswer))
     ) return s as State;
   } catch { /* fall through */ }
   return fresh();

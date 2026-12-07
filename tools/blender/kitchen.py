@@ -46,6 +46,9 @@ M = {
     "green": lib.mat("leaf", "#5f8a3c", 0.6),
     "door": lib.mat("door", "#d9c9a6", 0.6),
     "shade": lib.mat("shade", "#e8d6a8", 0.7),
+    "ink": lib.mat("ink", "#35507a", 0.8),
+    "red": lib.mat("red", "#c0392b", 0.6),
+    "straw": lib.mat("straw", "#e9d394", 0.8),
     "towel": lib.brick_mat("towel", "#f2efe6", "#f2efe6", "#c44d3c", 0.05, 0.05, 0.01, 0.0, 0.9, axes="XZ"),
 }
 
@@ -97,7 +100,9 @@ fence = lib.brick_mat("fence", "#c9b48c", "#bba67e", "#8a7a5e", 0.12, 2.0, 0.004
 fence.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.5
 fence.node_tree.links.new(fence.node_tree.nodes["Brick Texture"].outputs["Color"],
                           fence.node_tree.nodes["Principled BSDF"].inputs["Emission Color"])
-outside.append(lib.box("fence", -6.0, Y1 + 3.0, 0, 6.4, Y1 + 3.05, 1.8, fence))
+# Low enough that Val's sunhat shows above it as she walks along her side.
+FENCE_Y, FENCE_H = Y1 + 2.0, 1.12
+outside.append(lib.box("fence", -6.0, FENCE_Y, 0, 6.4, FENCE_Y + 0.05, FENCE_H, fence))
 gum = lib.mat("gum", "#6e8a5a", 0.9, "#6e8a5a", 0.35)
 for i, (tx, tz, tr) in enumerate([(-1.8, 3.2, 1.2), (0.6, 3.6, 1.4), (2.6, 3.0, 1.0)]):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=tr, location=(tx, Y1 + 4.5, tz))
@@ -142,7 +147,11 @@ add(lib.box("upper_seam", -1.36, Y1 - 0.35, 1.57, -1.35, Y1 - 0.34, 2.23, M["dar
 add(lib.cyl("kettle", -1.2, 1.5, 0.9, 1.12, 0.09, M["kettle"], 20, 0.07))
 add(lib.cyl("kettle_lid", -1.2, 1.5, 1.12, 1.15, 0.04, M["dark"], 12))
 add(lib.box("kettle_handle", -1.3, 1.48, 0.98, -1.27, 1.52, 1.12, M["dark"]))
-add(lib.cyl("mug", -0.92, 1.42, 0.9, 1.0, 0.04, M["mug"], 16))
+# The mug that says SPARROW (too small to read from here; you read it close up).
+MUGX, MUGY = -0.92, 1.4
+add(lib.cyl("mug", MUGX, MUGY, 0.9, 1.02, 0.05, M["mug"], 20))
+add(lib.box("mug_name", MUGX - 0.032, MUGY - 0.052, 0.94, MUGX + 0.032, MUGY - 0.046, 0.98, M["paper"]))
+add(lib.box("mug_handle", MUGX + 0.048, MUGY - 0.008, 0.93, MUGX + 0.075, MUGY + 0.008, 1.0, M["mug"]))
 add(lib.box("toaster", -0.6, 1.5, 0.9, -0.38, 1.66, 1.08, M["steel"], 0.02))
 add(lib.cyl("bowl", 0.95, 1.45, 0.9, 0.97, 0.14, M["wood"], 20, 0.09))
 for i, (x, y) in enumerate([(0.9, 1.42), (1.0, 1.48), (0.96, 1.38)]):
@@ -167,11 +176,17 @@ add(lib.box("fridge", FX0, FY0, 0.02, FX1, FY1, FZ, M["fridge"], 0.04))
 add(lib.box("fridge_seam", FX0 + 0.02, FY0 - 0.004, 1.18, FX1 - 0.02, FY0, 1.19, M["dark"]))
 add(lib.box("fridge_handle", FX1 - 0.09, FY0 - 0.04, 0.6, FX1 - 0.07, FY0 - 0.01, 1.1, M["steel"]))
 add(lib.box("fridge_handle2", FX1 - 0.09, FY0 - 0.04, 1.26, FX1 - 0.07, FY0 - 0.01, 1.5, M["steel"]))
-# magnets and a shopping list
-add(lib.box("list", FX0 + 0.08, FY0 - 0.004, 0.86, FX0 + 0.2, FY0, 1.04, M["paper"]))
-add(lib.cyl("magnet", FX0 + 0.14, FY0 - 0.01, 1.03, 1.04, 0.012, M["kettle"], 10))
+# The shopping list, in their handwriting (a lined pad page under a magnet)
+LX0, LX1, LZ0, LZ1 = FX0 + 0.08, FX0 + 0.27, 0.74, 1.08
+add(lib.box("list", LX0, FY0 - 0.004, LZ0, LX1, FY0, LZ1, M["paper"]))
+for i in range(6):
+    z = LZ1 - 0.06 - i * 0.042
+    add(lib.box("list_line", LX0 + 0.02, FY0 - 0.006, z, LX0 + 0.02 + (0.15 if i % 3 else 0.1), FY0 - 0.004, z + 0.008,
+                M["ink"]))
+add(lib.cyl("magnet", (LX0 + LX1) / 2, FY0 - 0.01, LZ1 - 0.01, LZ1 + 0.005, 0.016, M["kettle"], 10))
 # The photo: frame (baked) and picture (SWAP_photo, swapped at runtime).
-PX, PZ, PW, PH = 1.66, 1.42, 0.2, 0.25
+# Big enough to read the change from a few steps away on a phone.
+PX, PZ, PW, PH = 1.69, 1.47, 0.34, 0.42
 add(lib.box("photo_card", PX - PW / 2 - 0.012, FY0 - 0.006, PZ - PH / 2 - 0.012,
             PX + PW / 2 + 0.012, FY0, PZ + PH / 2 + 0.03, M["paper"]))
 add(lib.cyl("photo_magnet", PX, FY0 - 0.012, PZ + PH / 2 + 0.012, PZ + PH / 2 + 0.024, 0.014, M["teal"], 10))
@@ -227,8 +242,21 @@ def clock_hand(name, minutes_of_60, length, width):
 
 clock_hand("clock_h", 38.3, 0.09, 0.016)   # hour hand between seven and eight
 clock_hand("clock_m", 40, 0.14, 0.01)      # twenty to eight
-add(lib.box("calendar", -1.4, Y0, 1.1, -0.95, Y0 + 0.01, 1.7, M["paper"]))
-add(lib.box("calendar_pic", -1.38, Y0 + 0.01, 1.42, -0.97, Y0 + 0.012, 1.68, M["green"]))
+# The calendar: a gum-tree picture above a month grid, today circled in red.
+KX0, KX1, KZ0, KZ1 = -1.55, -0.9, 1.0, 1.82
+add(lib.box("calendar", KX0, Y0, KZ0, KX1, Y0 + 0.01, KZ1, M["paper"]))
+add(lib.box("calendar_pic", KX0 + 0.03, Y0 + 0.01, 1.44, KX1 - 0.03, Y0 + 0.012, KZ1 - 0.03, M["green"]))
+for i in range(6):  # grid rows
+    z = 1.04 + i * 0.065
+    add(lib.box("cal_row", KX0 + 0.03, Y0 + 0.01, z, KX1 - 0.03, Y0 + 0.013, z + 0.004, M["dark"]))
+for i in range(8):  # grid columns
+    x = KX0 + 0.03 + i * (KX1 - KX0 - 0.06) / 7
+    add(lib.box("cal_col", x - 0.002, Y0 + 0.01, 1.04, x + 0.002, Y0 + 0.013, 1.365, M["dark"]))
+CDX, CDZ = KX0 + 0.03 + 4.5 * (KX1 - KX0 - 0.06) / 7, 1.04 + 2.5 * 0.065
+for dx0, dz0, dx1, dz1 in [(-0.05, -0.035, 0.05, -0.025), (-0.05, 0.025, 0.05, 0.035),
+                           (-0.05, -0.035, -0.04, 0.035), (0.04, -0.035, 0.05, 0.035)]:
+    add(lib.box("cal_circle", CDX + dx0, Y0 + 0.013, CDZ + dz0, CDX + dx1, Y0 + 0.016, CDZ + dz1, M["red"]))
+add(lib.cyl("cal_nail", (KX0 + KX1) / 2, Y0 + 0.01, KZ1 - 0.005, KZ1 + 0.01, 0.008, M["steel"], 8))
 
 # ------------------------------------------------------------------ lights
 lib.world("#a9c6e2", 0.35)
@@ -255,21 +283,48 @@ helpers += [
     lib.helper_box("INT_card", CX - 0.16, CY - 0.13, 0.7, CX + 0.2, CY + 0.13, 0.86, {"label": "Card"}),
     lib.helper_box("INT_photo", PX - 0.14, FY0 - 0.06, PZ - 0.16, PX + 0.14, FY0, PZ + 0.18, {"label": "Photo"}),
     lib.helper_box("INT_door", X0 - 0.14, DY0, 0, X0 + 0.02, DY1, DZ, {"label": "Hall door"}),
+    lib.helper_box("INT_mug", MUGX - 0.11, MUGY - 0.11, 0.88, MUGX + 0.12, MUGY + 0.1, 1.08, {"label": "Mug"}),
+    lib.helper_box("INT_calendar", KX0 - 0.03, Y0, KZ0 - 0.03, KX1 + 0.03, Y0 + 0.08, KZ1 + 0.03, {"label": "Calendar"}),
+    lib.helper_box("INT_list", LX0 - 0.03, FY0 - 0.06, LZ0 - 0.03, LX1 + 0.02, FY0, LZ1 + 0.04, {"label": "List"}),
+    # Val, over the side fence: only active while she's there (main.ts)
+    lib.helper_box("INT_window", WX0, Y1 - 0.02, WZ0, WX1, Y1 + 0.05, WZ1, {"label": "Window"}),
 ]
+
+# Val's sunhat: the only part of her you see, bobbing along above the side fence. The game moves it.
+val = bpy.data.objects.new("ACTOR_val", None)
+bpy.context.scene.collection.objects.link(val)
+val.location = (-4.5, FENCE_Y + 0.35, FENCE_H - 0.03)
+val.scale = (1.25, 1.25, 1.25)
+# A generous garden sunhat: it has to read at a glance through the window on a phone.
+hat = [lib.cyl("val_brim", 0, 0, 0.16, 0.18, 0.34, M["straw"], 32, 0.27),
+       lib.cyl("val_crown", 0, 0, 0.18, 0.33, 0.14, M["straw"], 24, 0.12),
+       lib.cyl("val_band", 0, 0, 0.18, 0.23, 0.143, M["top"], 24, 0.134),
+       lib.cyl("val_head", 0, 0, -0.06, 0.18, 0.1, lib.mat("val_hair", "#b8b2a8", 0.9), 16, 0.11)]
+for o in hat:
+    o.parent = val
+    o.visible_shadow = False
+helpers.append(val)
+helpers += hat
 spawn_e = lib.spawn(0.9, -1.2, 25)  # by the south wall, looking towards the window and fridge
 
 # ------------------------------------------------------------------ preview or bake + export
 if PREVIEW:
     for o in outside:
         o.visible_shadow = False
-    lib.render_preview(lib.out_path("docs", "img", "kitchen-preview.png"), (1.4, -1.6, 1.6), (-0.2, 1.0, 1.0))
+    views = {"window": ((1.4, -1.6, 1.6), (-0.2, 1.0, 1.0)), "fridge": ((0.6, 0.2, 1.6), (1.7, 1.0, 1.35)),
+             "south": ((0.2, 1.0, 1.6), (-1.2, -1.8, 1.3))}
+    v = str(lib.arg("view", "window"))
+    name = "kitchen-preview.png" if v == "window" else f"kitchen-preview-{v}.png"
+    lib.render_preview(lib.out_path("docs", "img", name), *views[v])
     sys.exit(0)
 
 # The outside scenery must not shade the room (it would block the sun).
 for o in outside:
     o.visible_shadow = False
 baked = lib.join(static, "BAKED_kitchen")
-lib.unwrap(baked)
+# A wide island margin: thin faces (the window reveal) otherwise pick up their neighbours' colour
+# in the smaller mipmaps, which drew a red line round the window.
+lib.unwrap(baked, margin=0.012)
 img = lib.bake_lighting(baked, SIZE, SAMPLES, "kitchen_light")
 png = lib.out_path("assets", "build", "kitchen_light.png")
 lib.tonemap_save(img, png, exposure=1.0, blur=1)

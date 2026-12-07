@@ -16,30 +16,57 @@ const runs = [
   ['phone', { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: scale }],
   ['phone-landscape', { ...devices['Pixel 7'], viewport: { width: 844, height: 390 }, deviceScaleFactor: scale }],
 ];
+const S = (page) => (fn, arg) => page.evaluate(fn, arg);
 try {
   for (const [name, opts] of runs) {
     const ctx = await browser.newContext(opts);
     const page = await ctx.newPage();
+    const ev = S(page);
+    let n = 0;
+    const shot = async (label, wait = 400) => {
+      await page.waitForTimeout(wait);
+      await page.screenshot({ path: `shots/${name}-${++n}-${label}.png` });
+    };
     page.on('console', (m) => m.type() === 'error' && console.log(`[${name}] console:`, m.text()));
     await page.goto(URL);
     await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
-    await page.screenshot({ path: `shots/${name}-1-opening.png` });
+    await shot('opening', 0);
     await page.click('#begin');
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: `shots/${name}-2-start.png` });
-    await page.evaluate(() => { window.__standin.place(1.2, 0.1, 0); window.__standin.lookAtThing('photo'); });
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `shots/${name}-3-fridge.png` });
-    await page.evaluate(() => window.__standin.inspect('photo'));
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `shots/${name}-4-photo.png` });
+    await shot('start', 800);
+    // A tap on nothing still answers.
+    if (opts.isMobile) {
+      await page.touchscreen.tap(opts.viewport.width * 0.7, opts.viewport.height * 0.25);
+      await shot('tap-nothing', 120);
+    }
+    // The fridge from a normal distance: the photo, glinting.
+    await ev(() => { window.__standin.place(0.7, 0.2, 0); window.__standin.lookAtThing('photo'); });
+    await shot('fridge');
+    await ev(() => window.__standin.inspect('photo'));
+    await shot('photo');
     await page.click('#insp-close');
-    await page.evaluate(() => { window.__standin.place(1.3, 1.1, 1.75); });
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `shots/${name}-5-table.png` });
-    await page.evaluate(() => window.__standin.inspect('card'));
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `shots/${name}-6-card.png` });
+    // Turn to the calendar (opposite wall): the photo changes behind you.
+    await ev(() => { window.__standin.place(-0.9, 1.1, 0); window.__standin.lookAtThing('calendar'); });
+    await shot('calendar-wall', 1600);
+    await ev(() => window.__standin.inspect('calendar'));
+    await shot('calendar');
+    await page.click('#insp-close');
+    // Val arrives at the fence.
+    await ev(() => { window.__standin.playTime = 30; window.__standin.valArrives(); window.__standin.place(0.1, 0.4, 0); window.__standin.lookAtThing('window'); });
+    await shot('val-at-fence', 900);
+    await ev(() => window.__standin.inspect('window'));
+    await shot('val-talk');
+    await page.locator('#talk-choices button').first().click();
+    await shot('val-reply', 300);
+    await page.locator('#talk-choices button').first().click();
+    // Back to the fridge at normal distance: the change should be visible without a caption.
+    await ev(() => { window.__standin.place(0.7, 0.2, 0); window.__standin.lookAtThing('photo'); });
+    await shot('fridge-changed', 600);
+    await ev(() => window.__standin.inspect('list'));
+    await shot('list');
+    await page.click('#insp-close');
+    await page.click('#goal');
+    await shot('notes');
+    await page.click('#insp-close');
     await ctx.close();
     console.log(`shots: ${name} done`);
   }

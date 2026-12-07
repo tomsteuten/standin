@@ -1,5 +1,5 @@
 // Loads a room GLB exported by tools/blender/*.py and reads its naming conventions
-// (see tools/blender/lib.py): BAKED*, COL_*, INT_*, SWAP_*, SPAWN.
+// (see tools/blender/lib.py): BAKED*, COL_*, INT_*, SWAP_*, ACTOR_*, SPAWN.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -11,6 +11,8 @@ export interface Room {
   interactables: Map<string, THREE.Mesh>;
   /** Meshes whose picture the game swaps (SWAP_photo -> "photo"). */
   swaps: Map<string, THREE.Mesh>;
+  /** People and things the game moves (ACTOR_val -> "val"), drawn in flat colour. */
+  actors: Map<string, THREE.Object3D>;
   spawn: { x: number; z: number; yaw: number };
 }
 
@@ -24,6 +26,7 @@ export async function loadRoom(url: string): Promise<Room> {
   const colliders: THREE.Box3[] = [];
   const interactables = new Map<string, THREE.Mesh>();
   const swaps = new Map<string, THREE.Mesh>();
+  const actors = new Map<string, THREE.Object3D>();
   let spawn = { x: 0, z: 0, yaw: 0 };
   const hide: THREE.Object3D[] = [];
 
@@ -33,6 +36,7 @@ export async function loadRoom(url: string): Promise<Room> {
       spawn = { x: o.position.x, z: o.position.z, yaw: THREE.MathUtils.degToRad(Number(o.userData.yaw ?? 0)) };
       return;
     }
+    if (o.name.startsWith('ACTOR_')) actors.set(o.name.slice(6), o);
     if (!(o instanceof THREE.Mesh)) return;
     if (o.name.startsWith('COL_')) {
       colliders.push(new THREE.Box3().setFromObject(o));
@@ -56,5 +60,5 @@ export async function loadRoom(url: string): Promise<Room> {
     }
   });
   for (const o of hide) o.removeFromParent();
-  return { root, colliders, interactables, swaps, spawn };
+  return { root, colliders, interactables, swaps, actors, spawn };
 }

@@ -1,12 +1,22 @@
 // First-person walking and looking: keyboard, mouse (pointer lock or drag) and touch
-// (a virtual stick on the left half, drag-to-look on the right half).
+// (a resting stick at bottom left that follows the thumb within its zone; a drag anywhere else looks).
+// After the first phone playtest: calm sensitivity, a tight pitch range, and the view drifts back to
+// level while you walk, so it never ends up at the ceiling or the floor.
 import * as THREE from 'three';
 
 const EYE = 1.6;
 const RADIUS = 0.25;
 const SPEED = 1.6; // m/s, an unhurried walk
 const TURN_SPEED = 1.9; // rad/s for arrow keys
-const PITCH_LIMIT = 1.25;
+const PITCH_UP = 0.5; // rad (~29 degrees): enough for the top of the fridge, never the ceiling
+const PITCH_DOWN = 0.68; // rad (~39 degrees): enough for the table and the bench from a step away
+const REST_PITCH = -0.05;
+const TOUCH_LOOK = 0.0028; // rad per CSS pixel (was 0.0055)
+const TOUCH_PITCH = 0.7; // vertical drags turn less than horizontal ones
+const MOUSE_LOOK = 0.0022;
+const DRAG_LOOK = 0.0036;
+const STICK_R = 52;
+const clampPitch = (p: number) => THREE.MathUtils.clamp(p, -PITCH_DOWN, PITCH_UP);
 
 export interface PlayerOptions {
   reducedMotion: () => boolean;
@@ -19,13 +29,15 @@ export class Player {
   x = 0;
   z = 0;
   yaw = 0; // 0 = facing -Z
-  pitch = -0.05;
+  pitch = REST_PITCH;
   enabled = false;
   colliders: THREE.Box3[] = [];
 
   private keys = new Set<string>();
   private targetYaw = 0;
-  private targetPitch = -0.05;
+  private targetPitch = REST_PITCH;
+  private walking = false;
+  private rest = { x: 0, y: 0 };
   private bob = 0;
   private stick = { id: -1, ox: 0, oy: 0, dx: 0, dy: 0 };
   private look = { id: -1, x: 0, y: 0, moved: 0 };
@@ -45,8 +57,19 @@ export class Player {
     this.x = x;
     this.z = z;
     this.yaw = this.targetYaw = yaw;
-    this.pitch = this.targetPitch = -0.05;
+    this.pitch = this.targetPitch = REST_PITCH;
     this.apply(0);
+  }
+
+  /** Back to looking straight ahead (the Level button). */
+  levelView(): void {
+    this.targetPitch = REST_PITCH;
+    if (this.opts.reducedMotion()) this.pitch = REST_PITCH;
+  }
+
+  /** Is this touch point in the walking zone (around the resting stick, bottom left)? */
+  inStickZone(x: number, y: number): boolean {
+    return x < innerWidth * 0.45 && y > innerHeight * 0.45;
   }
 
   get locked(): boolean {
@@ -59,7 +82,7 @@ export class Player {
     const dz = p.z - this.z;
     this.yaw = this.targetYaw = Math.atan2(-dx, -dz);
     const dist = Math.hypot(dx, dz);
-    this.pitch = this.targetPitch = THREE.MathUtils.clamp(Math.atan2(p.y - EYE, dist), -PITCH_LIMIT, PITCH_LIMIT);
+    this.pitch = this.targetPitch = clampPitch(Math.atan2(p.y - EYE, dist));
     this.apply(0);
   }
 
@@ -67,10 +90,14 @@ export class Player {
     const aspect = w / h;
     this.camera.aspect = aspect;
     // Keep at least ~60 degrees across in portrait without going fish-eye.
+    // A portrait phone gets a taller view (up to 100 degrees) so it isn't a letterbox slit.
     const wantH = THREE.MathUtils.degToRad(72);
     const vfov = 2 * Math.atan(Math.tan(wantH / 2) / aspect);
-    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 58, 92);
+    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 58, 100);
     this.camera.updateProjectionMatrix();
+    // The resting stick sits bottom left, clear of the safe area.
+    this.rest = { x: Math.max(84, w * 0.14), y: h - Math.max(120, Math.min(170, h * 0.2)) };
+    if (this.stick.id === -1) this.restStick();
   }
 
   update(dt: number): void {
@@ -90,6 +117,11 @@ export class Player {
       }
       const len = Math.hypot(f, s);
       if (len > 1) { f /= len; s /= len; }
+      this.walking = len > 0.05;
+      // Walking eases the view back towards level, unless you're also looking or asked for no smoothing.
+      if (this.walking && this.look.id === -1 && !this.mouseDrag.down && !this.opts.reducedMotion()) {
+        this.targetPitch += (REST_PITCH - this.targetPitch) * (1 - Math.exp(-dt * 1.4));
+      }
       if (len > 0.05) {
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
@@ -145,7 +177,7 @@ export class Player {
 
   private turn(dx: number, dy: number, scale: number): void {
     this.targetYaw -= dx * scale;
-    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch - dy * scale, -PITCH_LIMIT, PITCH_LIMIT);
+    this.targetPitch = clampPitch(this.targetPitch - dy * scale);
     this.yaw = this.targetYaw;
     this.pitch = this.targetPitch;
   }
@@ -168,38 +200,44 @@ export class Player {
     addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
       if (this.locked) {
-        this.turn(e.movementX, e.movementY, 0.0024);
+        this.turn(e.movementX, e.movementY, MOUSE_LOOK);
       } else if (this.mouseDrag.down) {
         const dx = e.clientX - this.mouseDrag.x;
         const dy = e.clientY - this.mouseDrag.y;
         this.mouseDrag.x = e.clientX;
         this.mouseDrag.y = e.clientY;
         this.mouseDrag.moved += Math.abs(dx) + Math.abs(dy);
-        this.turn(dx, dy, 0.004);
+        this.turn(dx, dy, DRAG_LOOK);
       }
     });
     addEventListener('mouseup', (e) => {
       if (!this.mouseDrag.down) return;
       this.mouseDrag.down = false;
-      if (!this.enabled || this.locked) return;
+      if (!this.enabled) return;
+      if (this.locked) {
+        // With the pointer locked, a click looks closely at whatever is under the crosshair.
+        this.opts.onTap(innerWidth / 2, innerHeight / 2);
+        return;
+      }
       if (this.mouseDrag.moved < 6) {
         this.opts.onTap(e.clientX, e.clientY);
         if (matchMedia('(pointer: fine)').matches) c.requestPointerLock?.()?.catch?.(() => {});
       }
     });
 
-    // Touch: left 45% of the screen is the stick, the rest looks; a short tap inspects.
+    // Touch: a touch that starts near the resting stick (bottom left) walks, and stays a walk until
+    // it lifts; a touch anywhere else looks, and stays a look. A short touch of either kind is a tap.
     c.addEventListener('touchstart', (e) => {
       if (!this.enabled) return;
       e.preventDefault();
       for (const t of Array.from(e.changedTouches)) {
-        if (t.clientX < innerWidth * 0.45 && this.stick.id === -1) {
+        if (this.inStickZone(t.clientX, t.clientY) && this.stick.id === -1) {
           this.stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0 };
           this.stickEl.style.left = `${t.clientX}px`;
           this.stickEl.style.top = `${t.clientY}px`;
           this.stickEl.classList.add('on');
           this.knobEl.style.transform = 'translate(-50%, -50%)';
-        } else if (this.look.id === -1) {
+        } else if (this.look.id === -1 && t.identifier !== this.stick.id) {
           this.look = { id: t.identifier, x: t.clientX, y: t.clientY, moved: 0 };
         }
       }
@@ -209,7 +247,7 @@ export class Player {
       e.preventDefault();
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.stick.id) {
-          const R = 52;
+          const R = STICK_R;
           let dx = t.clientX - this.stick.ox;
           let dy = t.clientY - this.stick.oy;
           const l = Math.hypot(dx, dy);
@@ -223,7 +261,7 @@ export class Player {
           this.look.x = t.clientX;
           this.look.y = t.clientY;
           this.look.moved += Math.abs(dx) + Math.abs(dy);
-          this.turn(dx, dy, 0.0055);
+          this.turn(dx, dy * TOUCH_PITCH, TOUCH_LOOK);
         }
       }
     }, { passive: false });
@@ -232,7 +270,7 @@ export class Player {
         if (t.identifier === this.stick.id) {
           if (Math.hypot(this.stick.dx, this.stick.dy) < 0.12) this.opts.onTap(t.clientX, t.clientY);
           this.stick.id = -1;
-          this.stickEl.classList.remove('on');
+          this.restStick();
         } else if (t.identifier === this.look.id) {
           if (this.look.moved < 10) this.opts.onTap(t.clientX, t.clientY);
           this.look.id = -1;
@@ -247,7 +285,15 @@ export class Player {
     this.keys.clear();
     this.stick.id = -1;
     this.look.id = -1;
-    this.stickEl.classList.remove('on');
+    this.restStick();
     if (this.locked) document.exitPointerLock();
+  }
+
+  private restStick(): void {
+    this.stick.dx = this.stick.dy = 0;
+    this.stickEl.classList.remove('on');
+    this.stickEl.style.left = `${this.rest.x}px`;
+    this.stickEl.style.top = `${this.rest.y}px`;
+    this.knobEl.style.transform = 'translate(-50%, -50%)';
   }
 }
