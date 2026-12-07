@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { begin, doorOpen, faceThing, open, P, place, S, SPOT, T, turn, use } from './helpers';
+import { begin, doorOpen, faceThing, frames, open, P, place, S, SPOT, T, turn, use } from './helpers';
 
 test('opening card loads the kitchen and starts with no errors', async ({ page }) => {
   const errors = await open(page);
@@ -52,7 +52,7 @@ test('the photo waits for the card, changes only out of sight, and is noticed in
   expect((await S(page)).changed.photo).toBe(false);
   // Turn away: it changes.
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 15_000 }).toBe(true);
   // Look back: the notice.
   await faceThing(page, ...SPOT.photo, 'photo');
   await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.', { timeout: 8000 });
@@ -81,24 +81,21 @@ test('keyboard: walk, turn, look up and down, and reach the card without a mouse
   await page.waitForTimeout(400);
   await page.keyboard.up('ArrowLeft');
   expect(Math.abs((await P(page)).yaw - c.yaw)).toBeGreaterThan(0.3);
-  // The card is on the table, below eye level: F looks down until it's targeted, then E reads it.
-  await place(page, 0.7, 1.4, Math.atan2(0.85, 0.73)); // facing the card, at the default pitch
+  // Close to the table, the card is below eye level: F looks down (as far as it goes) until it's targeted.
+  await place(page, 0.7, 0.9, 1.3);
   expect(await T(page)).toBeNull();
-  for (let i = 0; i < 30 && (await T(page)) !== 'card'; i++) {
-    await page.keyboard.down('f');
-    await page.waitForTimeout(80);
-    await page.keyboard.up('f');
-    await page.waitForTimeout(60);
-  }
-  expect(await T(page)).toBe('card');
+  await page.keyboard.down('f');
+  await expect.poll(async () => (await P(page)).pitch, { timeout: 15_000 }).toBeLessThan(-0.79);
+  await page.keyboard.up('f');
+  await expect.poll(() => T(page)).toBe('card');
   expect((await P(page)).pitch).toBeLessThan(-0.3);
   await page.keyboard.press('e');
   await expect(page.locator('#inspect')).toContainText('STAND-IN SERVICES');
   await page.keyboard.press('Escape');
+  // R looks back up (held until it gets there: a slow test machine draws few frames).
   await page.keyboard.down('r');
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await P(page)).pitch, { timeout: 15_000 }).toBeGreaterThan(-0.3);
   await page.keyboard.up('r');
-  expect((await P(page)).pitch).toBeGreaterThan(-0.3);
 });
 
 test('Enter on a focused button presses the button, not the thing in view', async ({ page, isMobile }) => {
@@ -121,7 +118,7 @@ test('progress survives a reload', async ({ page }) => {
   await use(page, 'photo');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 15_000 }).toBe(true);
   await page.waitForTimeout(2200); // position autosaves every 2 s
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');

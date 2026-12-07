@@ -24,7 +24,7 @@ async function changePhoto(page: Page) {
   await faceThing(page, ...SPOT.photo, 'photo');
   await expect.poll(async () => (await S(page)).seen.photo).toBe(true);
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 15_000 }).toBe(true);
 }
 
 test('a change is the player\'s to catch: a glance notices it silently, the words come only if they keep looking', async ({ page }) => {
@@ -84,7 +84,7 @@ test('phone: a tap on nothing answers with a ring that fades', async ({ page, is
   await page.touchscreen.tap(box.width * 0.7, box.height / 2);
   await expect(page.locator('.ripple')).toHaveCount(1);
   await expect(page.locator('#inspect')).toBeHidden();
-  await expect(page.locator('.ripple')).toHaveCount(0, { timeout: 2000 });
+  await expect(page.locator('.ripple')).toHaveCount(0);
 });
 
 test('desktop: the scene is labelled with the keys', async ({ page, isMobile }) => {

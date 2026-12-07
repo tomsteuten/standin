@@ -65,8 +65,12 @@ export async function faceThing(page: Page, x: number, z: number, id: string) {
     h.place(x as number, z as number, 0);
     h.lookAtThing(id as string);
   }, [x, z, id] as const);
-  await page.waitForTimeout(150);
+  await frames(page);
 }
+
+/** Wait until the game has drawn at least one whole frame since now (targeting is worked out per frame). */
+export const frames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 /** Walk up to a thing (by teleport), check it's the target, and open it with the on-screen label. */
 export async function use(page: Page, id: string) {
@@ -113,9 +117,13 @@ export async function job(page: Page, label: string) {
 export const S = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.state);
 export const P = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.player);
 export const T = (page: Page) => page.evaluate(() => (window as unknown as { __standin: Hook }).__standin.target);
-export const turn = (page: Page, rad: number) =>
-  page.evaluate((r) => (window as unknown as { __standin: Hook }).__standin.turn(r), rad);
-export const place = (page: Page, x: number, z: number, yaw: number) =>
-  page.evaluate(([x, z, y]) => (window as unknown as { __standin: Hook }).__standin.place(x, z, y), [x, z, yaw] as const);
+export const turn = async (page: Page, rad: number) => {
+  await page.evaluate((r) => (window as unknown as { __standin: Hook }).__standin.turn(r), rad);
+  await frames(page);
+};
+export const place = async (page: Page, x: number, z: number, yaw: number) => {
+  await page.evaluate(([x, z, y]) => (window as unknown as { __standin: Hook }).__standin.place(x, z, y), [x, z, yaw] as const);
+  await frames(page);
+};
 export const doorOpen = (page: Page, id: string) =>
   page.evaluate((d) => (window as unknown as { __standin: Hook }).__standin.doorOpen(d), id);

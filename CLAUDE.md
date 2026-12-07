@@ -48,7 +48,7 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 - `src/sound.ts`: generated room tone, phone ring and knock, started only after the first click.
 - `tools/blender/lib.py`: shared Blender helpers (materials, boxes, booleans, bake, tonemap, export). `tools/blender/<room>.py`: one script per room or asset (`kitchen.py` baked; `house.py` the greybox of everything else, plus your own gate at x = 200).
 - `scripts/`: `assets.mjs` (compression), `blender.mjs`, `budget.mjs`, `shots.mjs`.
-- `tests/`: Playwright specs (`kitchen.spec.ts`, `day.spec.ts`); `helpers.ts` holds shared steps and `SPOT`, where to stand to face each thing.
+- `tests/`: Playwright specs (`kitchen.spec.ts`, `day.spec.ts`, `controls.spec.ts`); `helpers.ts` holds shared steps and `SPOT`, where to stand to face each thing.
 - `docs/`: `design.md` (with the full script), `roadmap.md`, `next.md` (handover for the next phase), `playtests.md`, `house.md` (the map), `asset-prompts.md`, `img/` (previews and screenshots).
 
 ### Blender naming conventions (read by `loadRoom.ts`)

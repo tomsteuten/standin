@@ -8,7 +8,7 @@ async function morning(page: Page) {
   await use(page, 'photo');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.photo, { timeout: 15_000 }).toBe(true);
   await faceThing(page, ...SPOT.photo, 'photo');
   await expect(page.locator('#caption')).toHaveText('The photo on the fridge has changed.', { timeout: 8000 });
 }
@@ -29,7 +29,7 @@ test('morning: Val calls over the fence, the test is answered by number key, and
   await open(page);
   await begin(page);
   await morning(page);
-  await expect(page.locator('#caption')).toContainText('Morning, Sparrow!', { timeout: 5000 });
+  await expect(page.locator('#caption')).toContainText('Morning, Sparrow!', { timeout: 15_000 });
   // Out the back, at the side fence.
   await use(page, 'val');
   await expect(page.locator('#talk-who')).toHaveText('Val');
@@ -41,7 +41,7 @@ test('morning: Val calls over the fence, the test is answered by number key, and
   expect(s.flags.valTalked).toBe(true);
   // Val has gone to the doctor's.
   await faceThing(page, ...SPOT.val, 'val');
-  expect(await T(page)).toBeNull();
+  await expect.poll(() => T(page)).toBeNull();
 });
 
 test('midday: the jobs, the phone, Dad\'s call, and the couch; a reload keeps the ringing phone', async ({ page }) => {
@@ -57,7 +57,7 @@ test('midday: the jobs, the phone, Dad\'s call, and the couch; a reload keeps th
   let s = await S(page);
   expect([s.gutter, s.tomatoes, s.letter]).toEqual([true, true, 'taken']);
   // A job done: the phone rings, in words as well as sound.
-  await expect(page.locator('#caption')).toHaveText('The phone is ringing in the hall.', { timeout: 5000 });
+  await expect(page.locator('#caption')).toHaveText('The phone is ringing in the hall.', { timeout: 15_000 });
   expect((await S(page)).flags.phoneRinging).toBe(true);
   await page.goto('./'); // a plain reload (without ?beat=2, which would reopen the beat)
   await page.waitForSelector('body[data-ready="1"]');
@@ -161,7 +161,7 @@ test('the house settles: the mug, the lamp and the shelf photo change out of sig
   await expect(page.locator('#inspect')).toContainText('SPARROW');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.mug, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.mug, { timeout: 15_000 }).toBe(true);
   await faceThing(page, ...SPOT.mug, 'mug');
   await expect(page.locator('#caption')).toHaveText('The name on the mug has changed.', { timeout: 8000 });
   // Evening: look at the lamp, then stand in the hall facing it. The wall hides it, so it changes.
@@ -173,13 +173,13 @@ test('the house settles: the mug, the lamp and the shelf photo change out of sig
   await expect(page.locator('#inspect')).toContainText('Off.');
   await page.locator('#insp-close').click();
   await place(page, -2.9, 0.5, Math.PI / 2); // in the hall, facing west, at the bedroom wall
-  await expect.poll(async () => (await S(page)).changed.lamp, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.lamp, { timeout: 15_000 }).toBe(true);
   await faceThing(page, ...SPOT.lamp, 'lamp');
   await expect(page.locator('#caption')).toHaveText('The lamp’s on in the bedroom.', { timeout: 8000 });
   await use(page, 'loungephoto');
   await page.locator('#insp-close').click();
   await turn(page, Math.PI);
-  await expect.poll(async () => (await S(page)).changed.loungephoto, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await S(page)).changed.loungephoto, { timeout: 15_000 }).toBe(true);
 });
 
 test('walls hide things: the phone can\'t be picked through the lounge wall', async ({ page }) => {
