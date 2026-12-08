@@ -66,29 +66,30 @@ test.describe('phone', () => {
     expect((await P(page)).z).toBe(before.z);
   });
 
-  test('tap the floor across the kitchen: you walk round the table and the chair to it', async ({ page }) => {
+  test('tap a place to stand across the kitchen: you go round the table and the chair to it, and face its view', async ({ page }) => {
     await open(page);
     await begin(page);
     expect((await H(page, (h) => h.settings)).walk).toBe('tap');
-    await H(page, (h) => { h.place(-1.6, 1.3, -Math.PI / 2); h.step(0.05); });
-    // The straight line is blocked by a chair; the way round is past the far side of the table.
-    await tapFloor(page, 1.3, 1.2);
+    await H(page, (h) => { h.place(-1.3, 0.8, -Math.PI / 2 + 0.3); h.step(0.05); });
+    // The straight line to the start place (0.9, 1.2) is blocked by a chair; the way round is past the table's far side.
+    await tapFloor(page, 1.2, 1.2);
     expect((await P(page)).onRoute).toBe(true);
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('.ripple').length)).toBe(1); // the tap answered
     const track = await walkUntilArrived(page);
+    await step(page, 0.6);
     const end = await P(page);
+    const view = await page.evaluate(() => (window as unknown as { __standin: { spot(id: string): { yaw: number; pitch: number } } }).__standin.spot('kitchen'));
     expect(end.onRoute).toBe(false);
-    expect(end.yaw).toBeCloseTo(-Math.PI / 2, 5);
-    expect(end.pitch).toBeCloseTo(-0.05, 5);
-    expect(Math.hypot(end.x - 1.3, end.z - 1.2)).toBeLessThan(0.3);
+    expect(Math.abs(Math.atan2(Math.sin(end.yaw - view.yaw), Math.cos(end.yaw - view.yaw)))).toBeLessThan(0.05);
+    expect(Math.hypot(end.x - 0.9, end.z - 1.2)).toBeLessThan(0.15);
     for (const p of track) {
       expect(outside(p, TABLE)).toBe(true);
       expect(outside(p, CHAIR_S)).toBe(true);
     }
-    // It went round the far (north) side, and took a sensible time at an indoor pace.
+    // It went round the far (north) side, and took a sensible time at a brisk pace.
     expect(Math.min(...track.map((p) => p[1]))).toBeLessThan(0);
-    expect(track.length * 0.1).toBeGreaterThan(3);
-    expect(track.length * 0.1).toBeLessThan(8);
+    expect(track.length * 0.1).toBeGreaterThan(1.5);
+    expect(track.length * 0.1).toBeLessThan(6);
   });
 
   test('tap something that glints from across the room: you can look away on the way and it still opens', async ({ page }) => {
@@ -113,27 +114,28 @@ test.describe('phone', () => {
     expect((await S(page)).finds).toContain('mug');
   });
 
-  test('a new tap takes over a walk at once; a look-drag while walking keeps you going', async ({ page }) => {
+  test('a new tap takes over a trip at once; a look-drag while going keeps you going', async ({ page }) => {
     await open(page);
     await begin(page);
-    await H(page, (h) => { h.place(1.2, 1.3, 0); h.step(0.05); });
-    await tapFloor(page, 1.2, -0.6);
-    await step(page, 0.5);
-    // Change your mind: tap somewhere else.
-    await tapFloor(page, 0.4, -0.75);
+    await H(page, (h) => { h.place(0.9, 1.2, Math.PI / 2 - 0.2); h.step(0.05); });
+    await tapFloor(page, -1.2, 0.9); // the place by the hall door
+    await step(page, 0.6);
+    // Change your mind: look up at the window on the way and tap the floor in front of it.
+    await H(page, (h) => { h.lookAtThing('window'); h.step(0.01); });
+    const p0 = (await H(page, (h) => h.floorScreenPos(0.25, -0.7)))!;
+    await touchTap(page, p0.x, p0.y);
     await walkUntilArrived(page);
     let p = await P(page);
-    expect(Math.hypot(p.x - 0.4, p.z + 0.75)).toBeLessThan(0.3);
-    // Looking about while you walk doesn't stop the walk.
-    await H(page, (h) => { h.place(-1.2, 1.1, 0); h.step(0.05); });
-    await tapFloor(page, -1.4, -0.6);
-    await step(page, 0.3);
-    // Finish the gesture before this short walk can arrive, even with software rendering.
+    expect(Math.hypot(p.x - 0.2, p.z + 0.75)).toBeLessThan(0.15);
+    // Looking about while you go doesn't stop the trip.
+    await H(page, (h) => { h.place(0.9, 1.2, 0); h.step(0.05); });
+    await tapFloor(page, 0.2, -0.75);
+    await step(page, 0.4);
     await touchDrag(page, [300, 400], [200, 400], { steps: 2 });
     expect((await P(page)).onRoute).toBe(true);
     await walkUntilArrived(page);
     p = await P(page);
-    expect(Math.hypot(p.x + 1.4, p.z + 0.6)).toBeLessThan(0.3);
+    expect(Math.hypot(p.x - 0.2, p.z + 0.75)).toBeLessThan(0.15);
   });
 
   test('a resting thumb that jitters a few pixels does not move you or turn the view', async ({ page }) => {

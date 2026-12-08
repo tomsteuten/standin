@@ -46,13 +46,13 @@ test('phone: tap to walk through the hall doorway, then tap the phone to walk up
   await page.locator('#insp-close').click();
   await playing(page);
   await step(page, 1); // the door swings open
-  // From the middle of the kitchen, facing the doorway (west), tap the hall floor beyond it.
+  // From the middle of the kitchen, facing the doorway (west), tap the hall floor beyond it: you go through.
   await place(page, -0.9, 0.8, Math.PI / 2);
   await tapFloor(page, -2.9, 0.85);
   await walkUntilArrived(page);
   let p = await P(page);
-  expect(p.x).toBeLessThan(-2.4); // in the hall
-  expect(Math.hypot(p.x + 2.9, p.z - 0.85)).toBeLessThan(0.35);
+  expect(p.x).toBeLessThan(-2.4); // in the hall, at its north end
+  expect(Math.hypot(p.x + 2.85, p.z - 0.1)).toBeLessThan(0.2);
   // Down the hall: the phone on the hall table, tapped from a few metres away.
   await H(page, (h) => { h.place(-2.9, 0.85, 0); h.lookAtThing('phone'); h.step(0.05); });
   const at = (await H(page, (h) => h.screenPos('phone')))!;

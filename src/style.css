@@ -71,6 +71,13 @@ body.touch.stick #stick.on, #stick.on { opacity: 1; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0.95); } 100% { box-shadow: 0 0 0 16px rgb(255 210 122 / 0); } }
 
 /* Every tap gets an answer */
+.build { margin: 14px 0 0; font-size: 0.8rem; color: rgb(47 43 40 / 0.6); text-align: right; }
+
+/* doorway names: tap one to go through */
+#exits { position: fixed; inset: 0; pointer-events: none; }
+.exit { position: fixed; left: 0; top: 0; pointer-events: auto; min-width: 44px; padding: 0.45em 1em 0.45em 0.85em; background: rgb(47 43 40 / 0.72); color: #fffbef; border-color: rgb(255 251 239 / 0.85); font-weight: 600; font-size: 1rem; white-space: nowrap; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
+.exit::after { content: ' \203A'; font-weight: 700; }
+.exit.going { background: var(--teal); border-color: #fff; }
 .ripple { position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.9); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); pointer-events: none; animation: ripple 0.6s ease-out forwards; }
 .ripple span { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); white-space: nowrap; padding: 0.2em 0.7em; border-radius: 999px; background: rgb(251 246 234 / 0.94); color: var(--ink); font-size: 0.95rem; font-weight: 600; animation: none; }
 .ripple:has(span) { animation: ripple-hold 1.4s ease-out forwards; }

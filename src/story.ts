@@ -31,7 +31,7 @@ export interface StoryContext {
 
 /** Where each beat starts when time jumps (three.js: x east, z south; yaw 0 = north, -pi/2 = east). */
 const BEAT_START: Record<number, [number, number, number] | 'main'> = {
-  2: [-1.5, -3.1, -Math.PI / 2], // the back step
+  2: [-1.5, -3.1, -0.7], // the back step, facing Val's fence with the gutter to the left (the yard-step place)
   3: [-5.6, 3.0, -Math.PI / 2], // in front of the couch, facing the hall
   4: 'main', // the kitchen
 };

@@ -1,5 +1,6 @@
 // First-person walking and looking: keyboard, mouse (pointer lock or drag) and touch.
-// Tapped paths move your feet. Only deliberate look input changes the view.
+// Trips to a standing point or a thing glide there and turn to its view, unless you look about on the way:
+// then they keep the view you chose.
 import * as THREE from 'three';
 
 const EYE = 1.6;
@@ -17,7 +18,9 @@ const STICK_R = 52; // px from the centre to full speed
 const DEAD = 0.18; // a resting thumb inside this fraction of the radius doesn't move you
 const TAP_SLOP = 10; // px a tap may wander and still be a tap
 const TAP_MS = 600; // and how long it may last: a resting thumb is not a tap
-const ROUTE_SPEED = 1.55; // m/s between taps
+const ROUTE_SPEED = 1.9; // m/s: a brisk glide between standing points
+const DEPART = 0.25; // s the destination shows before the camera moves
+const TURN_IN = 1.4; // m from the end where the view starts turning to the destination's
 const ROUTE_ACCEL = 4; // m/s² at departure and arrival
 const clampPitch = (p: number) => THREE.MathUtils.clamp(p, -PITCH_DOWN, PITCH_UP);
 
@@ -39,7 +42,10 @@ export interface PlayerOptions {
   onTap: (x: number, y: number, byTouch: boolean) => void;
 }
 
-interface Route { pts: THREE.Vector2[]; done: () => void }
+export interface View { yaw: number; pitch: number }
+interface Route { pts: THREE.Vector2[]; done: () => void; view: View | null; steer: boolean; wait: number }
+/** The smallest signed angle from a to b. */
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Player {
   readonly camera: THREE.PerspectiveCamera;
@@ -108,10 +114,40 @@ export class Player {
     return this.route ? this.route.pts[this.route.pts.length - 1] : null;
   }
 
-  /** Follow a tapped path without steering the camera. */
-  follow(pts: THREE.Vector2[], done: () => void): void {
-    if (!pts.length) { this.stopRoute(); done(); return; }
-    this.route = { pts, done };
+  /**
+   * Follow a path. With a view, the camera faces the way you're going and turns to that view as you arrive,
+   * until you look about yourself; without one it keeps whatever you're looking at.
+   */
+  follow(pts: THREE.Vector2[], done: () => void, view: View | null = null): void {
+    if (!pts.length) {
+      this.stopRoute();
+      if (view) this.setView(view);
+      done();
+      return;
+    }
+    this.route = { pts, done, view, steer: !!view, wait: DEPART };
+    this.routeSpeed = 0;
+  }
+
+  /** Has the player looked about during the current trip (so it keeps their view)? */
+  get steering(): boolean {
+    return !!this.route?.steer;
+  }
+
+  /** The view that faces a point from a standing place. */
+  static viewTowards(x: number, z: number, p: { x: number; y: number; z: number }): View {
+    const dx = p.x - x;
+    const dz = p.z - z;
+    return { yaw: Math.atan2(-dx, -dz), pitch: clampPitch(Math.atan2(p.y - EYE, Math.hypot(dx, dz))) };
+  }
+
+  private setView(v: View): void {
+    this.targetYaw = this.yaw + wrap(v.yaw - this.yaw);
+    this.targetPitch = clampPitch(v.pitch);
+    if (this.opts.reducedMotion()) {
+      this.yaw = this.targetYaw;
+      this.pitch = this.targetPitch;
+    }
   }
 
   stopRoute(): void {
@@ -121,6 +157,7 @@ export class Player {
 
   /** Point the view at a world position (used by tests and the photo notice). */
   lookAt(p: THREE.Vector3): void {
+    if (this.route) this.route.steer = false; // a chosen view, like a drag
     const dx = p.x - this.x;
     const dz = p.z - this.z;
     this.yaw = this.targetYaw = Math.atan2(-dx, -dz);
@@ -157,6 +194,7 @@ export class Player {
       if (k.has('KeyA')) s -= 1;
       if (k.has('ArrowLeft')) this.targetYaw += TURN_SPEED * dt;
       if (k.has('ArrowRight')) this.targetYaw -= TURN_SPEED * dt;
+      if (this.route && (k.has('ArrowLeft') || k.has('ArrowRight'))) this.route.steer = false;
       if (this.stick.id !== -1) {
         const [sx, sy] = shapeStick(this.stick.dx, this.stick.dy);
         f += -sy;
@@ -188,6 +226,21 @@ export class Player {
   /** One step along a tapped route. Brake for the destination, including distance around corners. */
   private followRoute(dt: number, reduced: boolean): void {
     const r = this.route!;
+    if (r.wait > 0) {
+      // The ring and the label show first, so you know where you're going before the camera moves.
+      r.wait -= dt;
+      return;
+    }
+    if (reduced) {
+      // Reduced motion: a cut, not a glide.
+      const end = r.pts[r.pts.length - 1];
+      this.x = end.x;
+      this.z = end.y;
+      this.stopRoute();
+      if (r.steer && r.view) this.setView(r.view);
+      r.done();
+      return;
+    }
     const next = r.pts[0];
     const dx = next.x - this.x;
     const dz = next.y - this.z;
@@ -197,6 +250,14 @@ export class Player {
     const brakingSpeed = Math.sqrt(2 * ROUTE_ACCEL * left);
     this.routeSpeed = reduced ? ROUTE_SPEED : Math.min(ROUTE_SPEED, this.routeSpeed + ROUTE_ACCEL * dt, brakingSpeed);
     const stepLen = Math.min(d, this.routeSpeed * dt);
+    if (r.steer && r.view) {
+      // Face the way you're going, turning to the destination's view over the last stretch.
+      const heading = d > 0.05 ? Math.atan2(-dx, -dz) : this.targetYaw;
+      const w = THREE.MathUtils.clamp(1 - left / TURN_IN, 0, 1);
+      const yaw = heading + wrap(r.view.yaw - heading) * w;
+      this.targetYaw = this.yaw + wrap(yaw - this.yaw);
+      this.targetPitch = REST_PITCH + (r.view.pitch - REST_PITCH) * w;
+    }
     const bx = this.x;
     const bz = this.z;
     if (d > 1e-4) this.move((dx / d) * stepLen, (dz / d) * stepLen);
@@ -204,6 +265,7 @@ export class Player {
       r.pts.shift();
       if (!r.pts.length) {
         this.stopRoute();
+        if (r.steer && r.view) this.setView(r.view);
         r.done();
       }
     } else if (Math.hypot(this.x - bx, this.z - bz) < stepLen * 0.1 && stepLen > 0.005) {
@@ -254,6 +316,7 @@ export class Player {
   }
 
   private turnView(yawDelta: number, pitchDelta: number): void {
+    if (this.route) this.route.steer = false; // you chose where to look: the trip keeps it
     this.yaw += yawDelta;
     this.pitch = clampPitch(this.pitch + pitchDelta);
     this.targetYaw = this.yaw;
