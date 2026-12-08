@@ -12,8 +12,8 @@ test('opening card loads the kitchen and starts with no errors', async ({ page, 
   const label = await page.locator('#scene').getAttribute('aria-label');
   if (isMobile) {
     expect(label).not.toContain('W A S D');
-    await expect(page.locator('#toast')).toContainText('Tap where you want to go');
-    expect(label).toContain('Tap the floor');
+    await expect(page.locator('#toast')).toContainText('tap a room’s name to go through');
+    expect(label).toContain('Drag to look around');
     await expect(page.locator('#stick')).toBeHidden(); // the stick is an option in settings now
   } else {
     expect(label).toContain('W A S D');

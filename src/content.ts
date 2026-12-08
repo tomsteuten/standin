@@ -428,14 +428,26 @@ export const ENDINGS = {
 
 export const HINTS = {
   desktop: 'Click to look around · WASD or arrow keys to walk · click or E to look closely',
-  touch: 'Tap where you want to go · drag to look around · tap things that glint',
+  touch: 'Drag to look around · tap things that glint to go to them · tap a room’s name to go through',
   stick: 'Thumb down at the bottom left to walk · drag anywhere else to look · tap things that glint',
 };
+
+/** The names on doorways: tap one to go through (standing points, v0.5). */
+export const PLACES = {
+  kitchen: 'Kitchen',
+  hall: 'Hall',
+  lounge: 'Lounge',
+  bedroom: 'Bedroom',
+  laundry: 'Laundry',
+  yard: 'Back yard',
+  front: 'Verandah',
+} as const;
+export const GO_TO = 'Go to the';
 
 /** The canvas's accessible name, matching the device. */
 export const CANVAS_LABEL = {
   desktop: 'No. 17. Walk with W A S D or the arrow keys; press E to look closely at things.',
-  touch: 'No. 17. Tap the floor to walk there, drag to look around, and tap things to look closely.',
+  touch: 'No. 17. Drag to look around. Tap something that glints to go to it and look closely, a soft circle on the floor to step there, or a room’s name in a doorway to go through.',
   stick: 'No. 17. Put a thumb down at the bottom left and push to walk or turn, drag anywhere else to look, and tap things to look closely.',
 };
 
@@ -452,6 +464,6 @@ export const UI = {
   level: 'Level the view',
   closer: 'A bit closer',
   walkBy: 'Walk by',
-  walkTap: 'Tapping where to go',
+  walkTap: 'Tapping things and doorways',
   walkStick: 'A stick (bottom left)',
 };

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import './style.css';
-import { CANVAS_LABEL, CARDS, FINDS, GOAL, HINTS, OPENING, UI } from './content';
+import { CANVAS_LABEL, CARDS, FINDS, GO_TO, GOAL, HINTS, OPENING, PLACES, UI } from './content';
 import { Glints } from './glints';
 import { Nav, type Area } from './nav';
-import { Player } from './player';
+import { EXITS, roomAt, SPOTS, spot, throughDoorway, type Exit, type RoomId, type Spot } from './places';
+import { Player, type View } from './player';
 import { startSound, setSound, ring as ringPhone } from './sound';
 import { atBeat, clearSave, fresh, loadSettings, restore, save, saveSettings, type State } from './state';
 import { Story } from './story';
@@ -11,6 +12,7 @@ import * as ui from './ui';
 import { loadRoom } from './world/loadRoom';
 import { World } from './world/world';
 
+declare const __BUILD__: string;
 const BASE = import.meta.env.BASE_URL;
 const REACH = 2.6; // metres: how close you must be to look at something closely
 const REACH_FOR: Record<string, number> = { window: 4.4, val: 4.4 }; // you can talk to Val from across the bench
@@ -75,6 +77,20 @@ ring.add(new THREE.Mesh(
 ring.renderOrder = 5;
 ring.visible = false;
 scene.add(ring);
+/** The other places to stand in this room: small soft circles on the floor (phone, tapping). */
+const discGeo = new THREE.RingGeometry(0.1, 0.16, 32).rotateX(-Math.PI / 2);
+const discMat = new THREE.MeshBasicMaterial({ color: 0xfffbef, transparent: true, opacity: 0.55, depthWrite: false });
+const discRimGeo = new THREE.RingGeometry(0.16, 0.18, 32).rotateX(-Math.PI / 2);
+const discRimMat = new THREE.MeshBasicMaterial({ color: 0x513b2e, transparent: true, opacity: 0.45, depthWrite: false });
+const discs = SPOTS.map((sp) => {
+  const m = new THREE.Mesh(discGeo, discMat);
+  m.add(new THREE.Mesh(discRimGeo, discRimMat));
+  m.position.set(sp.x, 0.012, sp.z);
+  m.renderOrder = 4;
+  m.visible = false;
+  scene.add(m);
+  return m;
+});
 /** Visible surfaces a tap can land on (not the invisible hit boxes). */
 const surfaces: THREE.Object3D[] = [];
 
@@ -190,6 +206,7 @@ function fillOpening() {
   $('op-account').textContent = OPENING.account;
   $('op-lines').replaceChildren(...OPENING.lines.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
   $('restart').textContent = OPENING.restart;
+  $('op-build').textContent = __BUILD__;
   $('begin').textContent = UI.loading;
 }
 
@@ -241,16 +258,25 @@ function pick(ndc: THREE.Vector2): { id: string; near: boolean } | null {
   return id ? { id, near: hit.distance <= (REACH_FOR[id] ?? REACH) } : null;
 }
 
-/** Every tap gets an answer: a closer look, a walk over there, "a bit closer", or at least a ripple. */
+/**
+ * Every tap gets an answer where you tapped. Only a clear choice moves you: something that glints (you go
+ * to it), a place to stand in this room, or a doorway (its name, or the room you can see through it).
+ * Windows, walls, furniture and anything beyond a window answer in place.
+ */
 function tapAt(x: number, y: number, byTouch: boolean) {
   if (ui.busy()) return;
   const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   const hit = pick(ndc);
   if (hit?.near) { player.stopRoute(); void story.interact(hit.id); return; }
   if (!byTouch || settings.walk !== 'tap') { ripple(x, y, hit ? UI.closer : ''); return; }
+  if (hit) {
+    // Its name shows where you tapped, and the ring where you'll stand, before the camera moves.
+    if (walkToThing(hit.id)) ripple(x, y, story.label(hit.id));
+    else ripple(x, y, UI.closer);
+    return;
+  }
   ripple(x, y, '');
-  if (hit) walkToThing(hit.id);
-  else walkToward(ndc);
+  tapPlace(ndc);
 }
 
 function ripple(x: number, y: number, label: string) {
@@ -289,44 +315,119 @@ function centreOf(id: string): THREE.Vector3 | null {
 }
 
 /** Walk within reach of the selected thing and open it, even if you looked around on the way. */
-function walkToThing(id: string) {
+function walkToThing(id: string): boolean {
   const c = centreOf(id);
   const flood = nav.flood(player.x, player.z);
-  if (!c || !flood) return;
+  if (!c || !flood) return false;
   const reach = REACH_FOR[id] ?? REACH;
   const sees = (x: number, z: number) => !world.blocked(new THREE.Vector3(x, 1.6, z), c);
   // The nearest place (by walking) about a step short of it, where you can see it; failing that, anywhere in reach.
   let k = flood.best(c.x, c.z, Math.min(STANDOFF + (reach > REACH ? 0.6 : 0), reach - 0.3), sees);
   if (k < 0) k = flood.best(c.x, c.z, reach - 0.2, sees);
-  if (k < 0) { ripple(innerWidth / 2, innerHeight / 2, UI.closer); return; }
-  player.follow(flood.path(k), () => {
+  if (k < 0) return false;
+  const path = flood.path(k);
+  const end = path[path.length - 1] ?? new THREE.Vector2(player.x, player.z);
+  player.follow(path, () => {
     arrived();
     // The story or a door may have changed during the walk.
     const eye = new THREE.Vector3(player.x, 1.6, player.z);
     if (story.available(id) && eye.distanceTo(c) <= reach + 0.2 && !world.blocked(eye, c)) void story.interact(id);
-  });
+  }, Player.viewTowards(end.x, end.y, c));
+  return true;
 }
 
-/** Walk towards wherever a tap landed: the floor there, or just short of a wall. */
+/** The room you're standing in, and the open doorways out of it. */
+const hereRoom = (): RoomId | null => roomAt(player.x, player.z);
+const exitOpen = (e: Exit) => (e.doors ?? []).every((d) => world.doorOpen(d));
+const exitsHere = () => {
+  const r = hereRoom();
+  return EXITS.filter((e) => e.from === r && exitOpen(e));
+};
+const spotView = (sp: Spot): View => Player.viewTowards(sp.x, sp.z, { x: sp.look[0], y: sp.look[1], z: sp.look[2] });
+
+/** Go to a standing point, arriving at its view (unless you look about on the way). */
+function goToSpot(sp: Spot): boolean {
+  const flood = nav.flood(player.x, player.z);
+  if (!flood) return false;
+  const k = flood.nearest(sp.x, sp.z, 0.6);
+  if (k < 0) return false;
+  player.follow(flood.path(k), arrived, spotView(sp));
+  return true;
+}
+
+let going: Exit | null = null; // the doorway you chose, while you go through it
+function goThrough(e: Exit) {
+  if (goToSpot(spot(e.arrive))) going = e;
+}
+
+/** A tap on no thing: through an open doorway, onto a place to stand in this room, or nowhere (in place). */
 const floorRay = new THREE.Raycaster();
-function walkToward(ndc: THREE.Vector2) {
+function tapPlace(ndc: THREE.Vector2) {
   floorRay.setFromCamera(ndc, player.camera);
   floorRay.far = 40;
   const hit = floorRay.intersectObjects(surfaces, false).find((h) => isShown(h.object));
-  if (!hit) return;
-  const p = hit.point.clone();
-  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-  if (n.y <= -0.7) return; // The ceiling and undersides answer with the tap ripple only.
-  if (Math.abs(n.y) < 0.7) {
-    // A wall or the side of something: aim for the floor just in front of it.
-    p.sub(floorRay.ray.direction.clone().setY(0).normalize().multiplyScalar(0.35));
+  const { origin, direction } = floorRay.ray;
+  // Through an open doorway out of this room (not a window): go through it.
+  for (const e of exitsHere()) {
+    const t = throughDoorway(e, origin, direction);
+    if (t !== null && (!hit || t < hit.distance + 0.05)) { goThrough(e); return; }
   }
-  const flood = nav.flood(player.x, player.z);
-  if (!flood) return;
-  const k = flood.nearest(p.x, p.z, 1.5);
-  if (k < 0) return;
-  if (flood.cost(k) < 0.2) { player.stopRoute(); return; }
-  player.follow(flood.path(k), arrived);
+  if (!hit) return;
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  const room = hereRoom();
+  if (n.y < 0.7 || hit.point.y > 0.2 || roomAt(hit.point.x, hit.point.z) !== room) return;
+  // The floor of this room: the place to stand nearest the tap, if there's one close by.
+  let best: Spot | null = null;
+  let bestD = 1.6;
+  for (const sp of SPOTS) {
+    const d = Math.hypot(sp.x - hit.point.x, sp.z - hit.point.z);
+    if (sp.room === room && d < bestD) { best = sp; bestD = d; }
+  }
+  if (best && Math.hypot(best.x - player.x, best.z - player.z) > 0.3) goToSpot(best);
+}
+
+// The names on doorways: a button for each way out, shown over the doorway while you can see it.
+const exitButtons = EXITS.map((e) => {
+  const b = document.createElement('button');
+  b.className = 'exit';
+  b.textContent = PLACES[e.to as keyof typeof PLACES];
+  b.setAttribute('aria-label', `${GO_TO} ${b.textContent.toLowerCase()}`);
+  b.hidden = true;
+  b.addEventListener('click', () => {
+    if (ui.busy() || !player.enabled) return;
+    goThrough(e);
+    canvas.focus();
+  });
+  $('exits').append(b);
+  return b;
+});
+const exitAt = new THREE.Vector3();
+const eyeAt = new THREE.Vector3();
+function updateExits() {
+  const show = player.enabled && !ui.busy() && !$('hud').hidden;
+  const here = hereRoom();
+  if (going && !player.onRoute) going = null;
+  eyeAt.set(player.x, 1.6, player.z);
+  EXITS.forEach((e, i) => {
+    const b = exitButtons[i];
+    let on = show && e.from === here && exitOpen(e);
+    if (on) {
+      exitAt.set(e.x, 1.4, e.z);
+      const p = exitAt.clone().project(player.camera);
+      const x = (p.x + 1) / 2 * innerWidth;
+      // Up close the doorway's middle can be below the screen: keep the name on screen while the doorway is.
+      const y = THREE.MathUtils.clamp((1 - p.y) / 2 * innerHeight, 80, innerHeight - 80);
+      on = p.z < 1 && x > 30 && x < innerWidth - 30 && Math.abs(p.y) < 1.4 && !world.blocked(eyeAt, exitAt);
+      if (on) b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    }
+    b.hidden = !on;
+    b.classList.toggle('going', going === e);
+  });
+  const discsOn = touch && settings.walk === 'tap' && player.enabled && !$('hud').hidden;
+  SPOTS.forEach((sp, i) => {
+    discs[i].visible = discsOn && sp.room === here && Math.hypot(sp.x - player.x, sp.z - player.z) > 0.6
+      && !(player.routeEnd && Math.hypot(sp.x - player.routeEnd.x, sp.z - player.routeEnd.y) < 0.6);
+  });
 }
 
 /** Is this object (and everything above it) shown? (Val's hat is hidden when she's not there.) */
@@ -458,6 +559,7 @@ function tick(dt: number, storyDt = dt) {
     if ($('goal').hidden !== (state.beat !== 1)) syncGoal();
   }
   updateRing();
+  updateExits();
   glints.update(dt, player.camera, (id) => player.enabled && story.wantsGlint(id), (p) => story.visible(p, 0.02), settings.reducedMotion);
 }
 
@@ -467,7 +569,12 @@ declare global {
 }
 window.__standin = {
   get state() { return state; },
-  get player() { return { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch, enabled: player.enabled, onRoute: player.onRoute }; },
+  get player() { return { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch, enabled: player.enabled, onRoute: player.onRoute, steering: player.steering }; },
+  get room() { return hereRoom(); },
+  /** The doorway names showing now (by the room they lead to). */
+  get exits() { return EXITS.filter((_, i) => !exitButtons[i].hidden).map((e) => e.to); },
+  /** A standing point's position and the view it's framed on. */
+  spot(id: string) { const sp = spot(id); return { x: sp.x, z: sp.z, ...spotView(sp) }; },
   get settings() { return settings; },
   get ring() { return ring.visible; },
   get target() { return target; },

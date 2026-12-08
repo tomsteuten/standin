@@ -17,6 +17,14 @@ Ask three friends to play on their own phones, in portrait, in silence, start to
 9. **The question.** In their two sentences, does "will anyone notice?" or "pretending to be someone" come up? Do they name Val and Dad? Do they mention the gate?
 10. **Length and boredom.** Any stretch where they wander with nothing to do? Where did they nearly stop?
 
+## 3. The owner, Android phone, v0.4.0 (7 December 2026)
+
+**Moving still feels bad.** One concrete case: they tapped the kitchen window to look there, the game picked the lawn behind the glass, and they walked outside.
+
+**What we found:** every visible surface, even through a window, was a place to walk to, and the house and yards were one walk grid with no rooms. A tap on the lower pane hit Val's fence 3.2 m outside and routed about 10 m through the hall, the laundry and the back door; the upper pane hit her house and did nothing; the middle bar walked to the sink. Three phases had patched free movement on a portrait phone (calmer look, tap to walk, drag while walking); each fixed one complaint and opened another.
+
+**What we changed (v0.5.0):** standing points. Drag to look; you move only by tapping something that glints, a soft circle on the floor (another place to stand in this room), or a room's name in a doorway (or the room you can see through it). Windows, walls and furniture answer in place. The ring and the name show before the camera moves; a drag during the trip keeps your view. Regression tests: `tests/standing.spec.ts`.
+
 ## 2. The owner, Android phone, v0.2.0 (7 December 2026)
 
 A short verdict: **looking around is okay now; moving is difficult and irritating.** The phone controls overall were "terrible".
