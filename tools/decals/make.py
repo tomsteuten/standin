@@ -1,8 +1,8 @@
-"""Printed and handwritten pictures for the dollhouse kitchen: the calendar, the list, the card, the mug's name.
+"""Printed and handwritten pictures for the dollhouse: the calendar, the list, the card, the mug's name, the envelope.
 
     python3 tools/decals/make.py        (needs Pillow with WebP)
 
-Each is ink on white. The game multiplies it over blank paper baked by tools/blender/doll_kitchen.py, so the
+Each is ink on white. The game multiplies it over blank paper baked by tools/blender/doll_*.py, so the
 paper keeps the room's light and the words stay sharp close up. Writes public/img/doll_*.webp.
 """
 import math
@@ -147,5 +147,22 @@ def mug():
     save(im, "mug")
 
 
-for f in (calendar, shopping, card, mug):
+def letter():
+    """The envelope in the letterbox: one word on it, and an empty corner where the stamp should be."""
+    w, h = 648, 396
+    im = Image.new("RGB", (w, h), "white")
+    d = ImageDraw.Draw(im)
+    x0, y0, x1, y1 = w - 128, 28, w - 34, 138
+    for a in range(x0, x1, 16):
+        for y in (y0, y1):
+            d.line([(a, y), (a + 8, y)], fill="#c9bfae", width=3)
+    for b in range(y0, y1, 16):
+        for x in (x0, x1):
+            d.line([(x, b), (x, b + 8)], fill="#c9bfae", width=3)
+    centre(d, w / 2 - 30, h / 2 + 20, "Dad", hand(230), INK)
+    d.line([(w / 2 - 170, h / 2 + 128), (w / 2 + 120, h / 2 + 116)], fill=INK, width=7)
+    save(im, "letter")
+
+
+for f in (calendar, shopping, card, mug, letter):
     f()

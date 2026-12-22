@@ -5,14 +5,7 @@
 Writes assets/build/doll_kitchen.glb. --quick bakes small and noisy; --preview renders a still instead.
 Blender axes: X east, Y north, Z up (three.js: x = X, y = Z, z = -Y).
 
-What the game reads (src/doll/room.ts):
-  BASE           the floor, furniture and yard: always there.
-  WALL_<side>    n, s, e, w, and y (the hedge behind Val). Sinks into the base when it's between you and the room.
-  ACTOR_val      Val, standing at the fence, with ARM_val (its "pivot" is her shoulder).
-  PROP_bag       the red bag.
-  PIC_<name>     blank paper planes the game prints on (public/img/doll_*.webp and the fridge photo).
-  INT_<id>       invisible hit boxes; "wall" says which wall they go down with.
-Vertex colour red is gloss: how much the surface catches the window as you turn the room.
+See kit.py for the names the game reads. Here WALL_y is the hedge behind Val.
 """
 import math
 import os
@@ -21,16 +14,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import lib  # noqa: E402
-import bpy  # noqa: E402
-import time  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
 
-QUICK = bool(lib.arg("quick"))
-PREVIEW = lib.arg("preview")
-scene = lib.reset()
+lib.reset()
+import kit  # noqa: E402
+from kit import F, N, add, bl, boards, bx, fine, hit, la, movers, pic, pics, rb, room, tu  # noqa: E402
+
 rnd = random.Random(17)
 
-F, N = lib.mat, lib.noise_mat
 M = {
     "wall": F("wall", "#f1e5cb", 0.9),
     "sage": F("wall_sage", "#c3cda9", 0.9),
@@ -87,70 +77,12 @@ M = {
 }
 
 
-def boards(name, cols, w, axes, line):
-    """Boards that each have their own colour and grain."""
-    m = lib.brick_mat(name, cols[0], cols[1], line, 1.35, w, 0.0022, 0.37, 0.5, axes=axes)
-    nt = m.node_tree
-    bsdf, br = nt.nodes["Principled BSDF"], nt.nodes["Brick Texture"]
-    tc = nt.nodes["Texture Coordinate"]
-    mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (2.2, 42, 42) if axes[0] == "X" else (42, 42, 2.2)
-    no = nt.nodes.new("ShaderNodeTexNoise")
-    no.inputs["Scale"].default_value = 1
-    no.inputs["Detail"].default_value = 5
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type, mix.blend_type = "RGBA", "OVERLAY"
-    mix.inputs[0].default_value = 0.42
-    nt.links.new(tc.outputs["Object"], mp.inputs[0])
-    nt.links.new(mp.outputs[0], no.inputs["Vector"])
-    nt.links.new(br.outputs["Color"], mix.inputs[6])
-    nt.links.new(no.outputs["Fac"], mix.inputs[7])
-    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
-    return m
-
-
 M["floor"] = boards("floor", ("#c98d55", "#b3743f"), 0.115, "XY", "#6d4426")
 M["fence"] = boards("fence", ("#cdb795", "#b8a07c"), 4.0, "ZX", "#8a7557")
 
 X0, X1, Y0, Y1, H, T = -2.1, 2.1, -1.8, 1.8, 2.5, 0.1
 YN = 5.15   # the back of Val's strip
 FY = 3.7    # the fence
-room, movers = [], []
-
-
-def add(o, grp="core", gloss=0.0, dens=1.0, to=None, g=None):
-    grp = g or grp
-    o["grp"], o["gloss"], o["dens"] = grp, gloss, dens
-    (room if to is None else to).append(o)
-    return o
-
-
-def fine(first):
-    """Everything added since `first` is seen close up: keep every curve (scripts/assets.mjs leaves BASE_fine alone)."""
-    for o in room[first:]:
-        if o["grp"] == "core":
-            o["grp"] = "fine"
-
-
-def rb(*a, r=0.008, seg=2, g="core", gloss=0.0, dens=1.0, to=None):
-    """rb(x0, y0, z0, x1, y1, z1, material)"""
-    return add(lib.rbox("b", *a, r=r, seg=seg), g, gloss, dens, to)
-
-
-def bx(*a, g="core", gloss=0.0, dens=1.0):
-    return add(lib.box("b", *a), g, gloss, dens)
-
-
-def la(profile, x, y, z, m, g="core", gloss=0.0, dens=1.0, seg=28, to=None):
-    return add(lib.lathe("l", profile, x, y, z, m, seg), g, gloss, dens, to)
-
-
-def tu(pts, r, m, g="core", gloss=0.0, dens=1.0, res=4, cyclic=False, sides=2, to=None):
-    return add(lib.tube("t", pts, r, m, res, cyclic, sides), g, gloss, dens, to)
-
-
-def bl(x, y, z, r, m, g="core", gloss=0.0, dens=1.0, to=None, **kw):
-    return add(lib.ball("s", x, y, z, r, m, **kw), g, gloss, dens, to)
 
 
 # ================================================================== the base it all stands on
@@ -395,7 +327,7 @@ mb = band(0.0504, 0.935, 0.982, -158, -22, "mugband")
 mb.data.materials.append(M["paper"])
 add(mb, dens=2)
 fine(n0)
-pics = [band(0.0507, 0.935, 0.982, -158, -22, "PIC_mug")]
+pics.append(band(0.0507, 0.935, 0.982, -158, -22, "PIC_mug"))
 rb(-0.72, 1.5, 0.915, -0.46, 1.66, 1.09, M["steel"], r=0.035, seg=5, gloss=1.0)
 rb(-0.725, 1.495, 0.902, -0.455, 1.665, 0.925, M["dark"], r=0.008)
 for y in (1.55, 1.61):
@@ -432,17 +364,6 @@ bx(FX0 + 0.01, FY0 - 0.001, 1.175, FX1 - 0.01, FY0 + 0.01, 1.182, M["steel2"])
 for z0, z1 in ((0.78, 1.1), (1.25, 1.5)):
     tu([(FX1 - 0.075, FY0, z0), (FX1 - 0.075, FY0 - 0.04, z0 + 0.03), (FX1 - 0.075, FY0 - 0.045, (z0 + z1) / 2), (FX1 - 0.075, FY0 - 0.04, z1 - 0.03), (FX1 - 0.075, FY0, z1)],
        0.011, M["steel"], gloss=1.0, sides=3, res=6)
-
-
-def pic(name, x, y, z, w, h, facing, paper=0.0, g=None, rot=None):
-    """Blank paper (baked) with a printable plane just proud of it."""
-    rz = {"s": 0, "n": math.pi}[facing]
-    s = -1 if facing == "s" else 1
-    rb(x - w / 2 - paper, min(y, y + s * 0.003), z - h / 2 - paper, x + w / 2 + paper, max(y, y + s * 0.003), z + h / 2 + paper, M["paper"], r=0.001, seg=1, g=g or "core", dens=1.5)
-    p = lib.plane("PIC_" + name, x, y + s * 0.0045, z, w, h, None, rot=(math.pi / 2, 0, rz))
-    if g:
-        p["wall"] = g
-    pics.append(p)
 
 
 PHX, PHZ = 1.64, 1.44
@@ -741,38 +662,7 @@ tu([(VX - 0.34, VY - 0.1, 1.415), (VX - 0.31, VY - 0.105, 1.44)], 0.013, M["glov
 
 # ================================================================== the red bag, by the hall door
 BGX, BGY = -1.62, -0.88
-B = dict(g="bag", to=movers)
-
-
-def duffel(u, v):
-    """A soft canvas barrel lying along Y, sagging a little in the middle."""
-    a = 2 * math.pi * u
-    t = v * 2 - 1
-    end = min(1.0, math.sqrt(max(0.0, 1 - abs(t) ** 7)))
-    r = 0.165 * end * (1 + 0.022 * math.sin(9 * t + 2) + 0.018 * math.sin(3 * a + 4 * t))
-    x, z = r * math.cos(a) * 1.08, r * math.sin(a)
-    if z < -0.12:
-        z = -0.12 + (z + 0.12) * 0.25
-    return (BGX + x, BGY + t * 0.33, 0.137 + z - 0.018 * math.exp(-(t / 0.35) ** 2) * (z > 0))
-
-
-add(lib.sheet("duffel", duffel, 32, 24, M["bag"], 0.003), dens=1.6, **B)
-tu([(BGX + 0.004, BGY + t * 0.26, 0.305 - 0.02 * math.exp(-(t / 0.35) ** 2)) for t in (-1, -0.5, 0, 0.5, 1)], 0.006, M["bag_d"], sides=1, dens=1.6, **B)
-bl(BGX + 0.004, BGY + 0.24, 0.31, 0.012, M["brass"], gloss=1, seg=10, **B)
-for t in (-0.14, 0.14):
-    tu([(BGX + 0.182 * math.cos(a), BGY + t, 0.137 + 0.172 * math.sin(a) - (0.012 if a > 0.6 else 0)) for a in [-0.7, -0.3, 0.2, 0.7, 1.15, 1.6, 2.1, 2.7, 3.3, 3.8]], 0.0125, M["bag_d"], sides=1, dens=1.6, **B)
-for s in (-1, 1):
-    tu([(BGX + s * 0.075, BGY - 0.14, 0.288), (BGX + s * 0.05, BGY - 0.1, 0.37), (BGX + s * 0.035, BGY, 0.405), (BGX + s * 0.05, BGY + 0.1, 0.37), (BGX + s * 0.075, BGY + 0.14, 0.288)], 0.0115, M["bag_d"], sides=2, res=6, dens=1.6, **B)
-rb(BGX - 0.055, BGY - 0.045, 0.392, BGX + 0.055, BGY + 0.045, 0.418, M["bag_d"], r=0.012, seg=3, dens=1.6, **B)
-tag = rb(-0.028, -0.002, -0.085, 0.028, 0.002, 0.0, M["honey"], r=0.002, dens=2, **B)
-tag.rotation_euler, tag.location = (0, 0.25, math.pi / 2 - 0.2), (BGX + 0.2, BGY + 0.13, 0.245)
-
-# set down at an angle, side-on to where you usually look from
-bpy.context.view_layer.update()
-spin = Matrix.Translation((BGX, BGY, 0)) @ Matrix.Rotation(math.radians(-62), 4, "Z") @ Matrix.Translation((-BGX, -BGY, 0))
-for o in movers:
-    if o["grp"] == "bag":
-        o.matrix_world = spin @ o.matrix_world
+kit.red_bag(BGX, BGY, -62)  # side-on to where you usually look from
 
 # ================================================================== light
 lib.world("#dfeafc", 1.15)
@@ -782,13 +672,6 @@ lib.area_light("bounce", (0, -0.1, H - 0.04), (0, 0, -1), 3.6, 3.0, 85, "#fff0dc
 lid = lib.box("lid", X0 - T, Y0 - T, H + 0.03, X1 + T, Y1 + T, H + 0.08, M["wall"])  # the ceiling only shapes the light
 
 # ================================================================== helpers for the game
-helpers = []
-
-
-def hit(id_, x0, y0, z0, x1, y1, z1, wall=None):
-    helpers.append(lib.helper_box("INT_" + id_, x0, y0, z0, x1, y1, z1, {"wall": wall} if wall else None))
-
-
 hit("card", CX - 0.12, CY - 0.1, 0.74, CX + 0.21, CY + 0.08, 0.79)
 hit("photo", PHX - 0.15, FY0 - 0.04, PHZ - 0.18, PHX + 0.15, FY0, PHZ + 0.19)
 hit("list", 1.43, FY0 - 0.04, 0.74, 1.66, FY0, 1.12)
@@ -819,47 +702,11 @@ hit("tomatoes", X0, FY + 0.05, 0.9, -0.35, FY + 0.7, 1.6)
 hit("fence", X0 - T, FY - 0.02, 0, X1 + T, FY + 0.05, 1.13)
 
 # ================================================================== a still, or the real bake
-print("STANDIN: modelled in", round(time.process_time(), 1), "s,", len(room), "+", len(movers), "parts")
-if PREVIEW:
-    sc = bpy.context.scene
-    lid.visible_camera = False
-    for o in bpy.data.objects:
-        if o.type == "LIGHT":
-            o.visible_camera = False
-    views = {"se": (42, 36, 14, (0, 0.55, 0.8)), "sw": (-42, 36, 14, (0, 0.55, 0.8)), "ne": (138, 34, 14, (0, 0.3, 0.7)),
-             "val": (0, 2, 4.3, (VX, VY, 1.42)), "bag": (62, 26, 2.6, (BGX, BGY, 0.2)), "bench": (12, 26, 5.0, (-0.6, 1.5, 1.0)),
-             "table": (25, 34, 4.2, (TX, TY, 0.6)), "east": (-70, 14, 6, (1.9, -0.5, 1.1)), "south": (178, 10, 6, (0.0, -1.7, 1.3))}
-    yaw, pitch, dist, t = views[str(PREVIEW)]
-    y, p = math.radians(yaw), math.radians(pitch)
-    d = Vector((math.sin(y) * math.cos(p), -math.cos(y) * math.cos(p), math.sin(p)))
-    pos = Vector(t) + d * dist
-    down = set()
-    if pos.x > X1 + 0.4: down.add("e")
-    if pos.x < X0 - 0.4: down.add("w")
-    if pos.y < Y0 - 0.4: down.add("s")
-    if pos.y > Y1 + 0.4: down.add("n")
-    if pos.y > YN: down.add("y")
-    for o in room:
-        if o["grp"] in down:
-            o.visible_camera = False
-    for o in pics:
-        o.hide_render = True
-    cd = bpy.data.cameras.new("c")
-    cam = lib._link(bpy.data.objects.new("c", cd))
-    cd.sensor_fit, cd.sensor_height = "VERTICAL", 36
-    cd.lens = 18 / math.tan(math.radians(14 if dist > 8 else 17))
-    cam.location = pos
-    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-    sc.camera = cam
-    sc.render.resolution_x, sc.render.resolution_y = (560, 620)
-    sc.cycles.samples = 24
-    sc.cycles.use_denoising = False
-    sc.view_settings.view_transform = "Filmic"
-    sc.view_settings.exposure = 0.3
-    sc.render.filepath = os.path.join(str(lib.arg("out", "/tmp")), f"{PREVIEW}.png")
-    bpy.ops.render.render(write_still=True)
-    sys.exit(0)
-
+kit.still({"se": (42, 36, 14, (0, 0.55, 0.8)), "sw": (-42, 36, 14, (0, 0.55, 0.8)), "ne": (138, 34, 14, (0, 0.3, 0.7)),
+           "val": (0, 2, 4.3, (VX, VY, 1.42)), "bag": (62, 26, 2.6, (BGX, BGY, 0.2)), "bench": (12, 26, 5.0, (-0.6, 1.5, 1.0)),
+           "table": (25, 34, 4.2, (TX, TY, 0.6)), "east": (-70, 14, 6, (1.9, -0.5, 1.1)), "south": (178, 10, 6, (0.0, -1.7, 1.3))},
+          {"e": lambda p: p.x > X1 + 0.4, "w": lambda p: p.x < X0 - 0.4, "s": lambda p: p.y < Y0 - 0.4,
+           "n": lambda p: p.y > Y1 + 0.4, "y": lambda p: p.y > YN}, [lid])
 
 
 def behind_walls(pos, n):
@@ -885,38 +732,5 @@ def darkest(pos):
     return np.where(pos[..., 1] > Y1 + T, 0.3, 0.05).astype(np.float32)
 
 
-size, light, spp = (1024, 512, 48) if QUICK else (2048, 1024, 220)
-room, movers = lib.merge_alike(room), lib.merge_alike(movers)
-lib.unwrap_dense(room)
-lib.unwrap_dense(movers)
-base = lib.join_groups(room, "BASE")
-lib.pack(base)
-mov = lib.join_groups(movers, "MOVERS")
-lib.pack(mov, 0.004)
-for o in helpers + pics:
-    o.hide_render = True
 # The bag and Val come and go, so they must not leave a shadow in the room's own light.
-mov.hide_render = True
-png = lib.out_path("assets", "build", "doll_kitchen_light.png")
-lib.bake_clean(base, png, size, light, spp, exposure=1.0, fill=behind_walls, least=darkest)
-mov.hide_render = False
-png2 = lib.out_path("assets", "build", "doll_movers_light.png")
-lib.bake_clean(mov, png2, size // 2, light // 2, spp, exposure=1.12, least=darkest)
-lib.use_baked_material(base, png, "doll_room")
-lib.use_baked_material(mov, png2, "doll_movers")
-walls = lib.split_groups(base)
-mv = lib.split_groups(mov)
-out = []
-for g, o in walls.items():
-    o.name = {"core": "BASE", "fine": "BASE_fine"}.get(g, "WALL_" + g)
-    out.append(o)
-mv["val"].name, mv["arm"].name, mv["bag"].name = "ACTOR_val", "ARM_val", "PROP_bag"
-mv["arm"]["pivot"] = [SH[0], SH[2], -SH[1]]  # three.js axes: compression moves origins, so say where the shoulder is
-out += list(mv.values())
-pm = lib.mat("pic", "#ffffff")
-for p in pics:
-    p.hide_render = False
-    if not p.data.materials:
-        p.data.materials.append(pm)
-lib.export_glb(lib.out_path("assets", "build", "doll_kitchen.glb"), out + pics + helpers)
-print("STANDIN: exported doll_kitchen.glb", {o.name: len(o.data.polygons) for o in out})
+kit.bake("kitchen", behind_walls, darkest, {"ARM_val": SH}, {"val", "arm", "bag"})
