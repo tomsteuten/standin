@@ -4,6 +4,7 @@
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let fridge: GainNode | null = null;
 
 export function startSound(on: boolean): void {
   if (!ctx) {
@@ -29,6 +30,7 @@ function buildRoomTone(ac: AudioContext, out: AudioNode): void {
   const hum = ac.createGain();
   hum.gain.value = 0.05;
   hum.connect(out);
+  fridge = hum;
   for (const [f, g] of [[50, 1], [100, 0.5], [150, 0.18]] as const) {
     const o = ac.createOscillator();
     o.frequency.value = f;
@@ -128,5 +130,35 @@ export function tick(found = false): void {
     o.connect(g).connect(master);
     o.start(t);
     o.stop(t + len);
+  }
+}
+
+let outside = false;
+/** Out on the verandah: no fridge, and crickets starting up in the grass. Atmosphere only, so no caption. */
+export function outdoors(): void {
+  if (!ctx || !master || !fridge || outside) return;
+  outside = true;
+  const t = ctx.currentTime;
+  fridge.disconnect();
+  for (const [f, rate, pan] of [[4300, 13, -0.5], [4720, 11, 0.6]] as const) {
+    const o = ctx.createOscillator();
+    o.frequency.value = f;
+    const chirp = ctx.createGain(); // opened and closed by a fast wobble, then a slow one
+    chirp.gain.value = 0;
+    const wobble = ctx.createOscillator();
+    wobble.frequency.value = rate;
+    wobble.connect(chirp.gain);
+    const slow = ctx.createGain();
+    slow.gain.value = 0;
+    const breath = ctx.createOscillator();
+    breath.frequency.value = rate / 40;
+    breath.connect(slow.gain);
+    const level = ctx.createGain();
+    level.gain.setValueAtTime(0, t);
+    level.gain.linearRampToValueAtTime(0.006, t + 5);
+    const side = ctx.createStereoPanner();
+    side.pan.value = pan;
+    o.connect(chirp).connect(slow).connect(level).connect(side).connect(master);
+    for (const n of [o, wobble, breath]) n.start();
   }
 }

@@ -1,4 +1,4 @@
-// Picks which game to open: the first-person one, or (?dollhouse) the dollhouse kitchen test.
+// Picks which game to open: the first-person one, or (?dollhouse) the dollhouse.
 import './style.css';
 
 if (new URLSearchParams(location.search).has('dollhouse')) void import('./doll/main');

@@ -2,7 +2,7 @@
 
 Newest first. Keep each one short: who, what they did, what they understood, what we changed because of it.
 
-## Next human playtest: what to watch for (v0.3.0, the whole day)
+## Next human playtest: what to watch for (written for v0.3.0, the whole day in first person)
 
 Ask three friends to play on their own phones, in portrait, in silence, start to finish (about 15–20 minutes). Don't explain anything. Note where each one is at 1, 3, 5 and 10 minutes. Then ask them to **explain it in two sentences**. Watch for:
 
@@ -16,6 +16,12 @@ Ask three friends to play on their own phones, in portrait, in silence, start to
 8. **The ending.** Which do they choose, and why? Does "your own front gate" read as *their* life, and as home?
 9. **The question.** In their two sentences, does "will anyone notice?" or "pretending to be someone" come up? Do they name Val and Dad? Do they mention the gate?
 10. **Length and boredom.** Any stretch where they wander with nothing to do? Where did they nearly stop?
+
+## 5. The owner, on a phone, v0.6.0 (December 2026)
+
+**The dollhouse stays.** They asked for the next room straight away. Their detailed notes didn't come through with the message; add them here when they do.
+
+**What we changed (v0.7.0):** the verandah at dusk with Dad, built the same way. What to watch for is at the end of "The dollhouse" in `docs/design.md`.
 
 ## 4. The owner, on a phone, v0.5.0 (December 2026)
 

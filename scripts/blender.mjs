@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 
-const all = readdirSync('tools/blender').filter((f) => f.endsWith('.py') && f !== 'lib.py').map((f) => f.slice(0, -3));
+const all = readdirSync('tools/blender').filter((f) => f.endsWith('.py') && !['lib.py', 'kit.py'].includes(f)).map((f) => f.slice(0, -3));
 const pick = process.argv.slice(2);
 for (const name of pick.length ? pick : all) {
   console.log(`blender: ${name}`);

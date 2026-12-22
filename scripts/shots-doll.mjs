@@ -1,4 +1,4 @@
-// The dollhouse test's half of `npm run shots`: every side of the room, every closer look, and the story to its end.
+// The dollhouse's half of `npm run shots`: every side of both rooms, every closer look, and the story to its end.
 export async function dollShots(browser, url, name, opts) {
   const page = await (await browser.newContext(opts)).newPage();
   page.on('console', (m) => m.type() === 'error' && console.log(`[${name}] console:`, m.text()));
@@ -45,5 +45,48 @@ export async function dollShots(browser, url, name, opts) {
   await look('bag');
   await shot('goal');
   await look('photo', 'photo-changed');
+  await shot('evening-card');
+  await page.waitForFunction(() => window.__doll.nextRoom);
+  await page.click('#card-go');
+  await step(3);
+  await shot('verandah');
+  for (const [label, yaw] of [['v-from-east', 0.6], ['v-from-north', 3.5], ['v-from-north-east', 2.6]]) {
+    await face(yaw);
+    await step(1);
+    await shot(label);
+  }
+  await face(-0.36);
+  await look('gate');
+  await step(4);
+  await shot('dad-calls');
+  await page.evaluate(() => document.querySelector('[data-thing=dad]').click());
+  await step(2);
+  await shot('dad');
+  await page.click('#talk-next');
+  await page.click('#talk-next');
+  await shot('dad-asks');
+  await page.click('#talk-choices button >> nth=2');
+  await page.click('#talk-next');
+  await step(2);
+  await look('letter');
+  await shot('tell-dad');
+  await page.click('#ask');
+  await step(2);
+  await page.click('#talk-choices button >> nth=2');
+  await page.click('#talk-next');
+  await step(1);
+  await shot('dad-looks-away');
+  await page.click('#talk-next');
+  await page.click('#talk-next');
+  await step(2.5);
+  await shot('spot-the-gate');
+  await look('gate_open');
+  await page.click('#ask');
+  await step(2);
+  await shot('gates-open');
+  await page.click('#talk-choices button >> nth=0');
+  for (let i = 0; i < 3; i++) await page.click('#talk-next');
+  await shot('dinner');
+  await page.click('#card-go');
   await shot('end');
 }

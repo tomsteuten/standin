@@ -1,4 +1,4 @@
-/* The dollhouse kitchen test: its own HUD, over the shared cards and dialogs. */
+/* The dollhouse: its own HUD, over the shared cards and dialogs. */
 body.doll { background: #f0dfc4; }
 body.doll #crosshair, body.doll #exits, body.doll #target, body.doll #goal, body.doll #btn-level, body.doll #set-walk, body.doll #stick, body.doll #rotate-hint { display: none !important; }
 body.doll canvas#scene { cursor: grab; }
