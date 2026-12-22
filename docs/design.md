@@ -128,6 +128,25 @@ The player character has no name and no visible body. Otherwhere appears only as
 - **People appear as a hat and a silhouette.** That's cheaper to build, avoids uncanny faces, and suits the tone.
 - **First person kept**, browser kept, Three.js kept, for the reasons above.
 
+## The dollhouse test (v0.6, `?dollhouse`)
+
+*A test, not yet the design. If the owner finds it fun on a phone, it replaces first person; if not, the project stops.*
+
+**Why.** Moving in first person has failed four times on a portrait phone. The view is a letterbox: you never see the whole room, so you can't tell where you can go. And once you learn that glints mark what matters, walking is only a delay between taps. So: no walking and no glints.
+
+**What it is.** The kitchen as a model you turn in your hands, with the near walls sunk out of the way and Val's side of the fence behind it.
+
+- **Drag** turns the room; **pinch** (or the wheel) zooms. **Tap** a story thing to look closer: the camera goes to it, and the words sit underneath, never over it. Tap anything else and it answers with one line where you tapped.
+- **A question sends you looking.** Val pops up over the fence: *Is your dad still coming for his tea tonight? What time's he due?* You can bluff (*Seven, I think?* / *Is he?*) or say *Hang on. Let me check.* The right answer is only on offer once you've read the calendar, which hangs on the wall that is out of sight when you start.
+- **People at eye level.** Talking drops the camera to stand at the sink, face to face through the window.
+- **One change, big enough to catch.** While your back is to the room, a **packed red bag** appears by the hall door. Nobody says so. A hint comes only after 16 seconds. *Canvas, and packed. It wasn't here a minute ago. / You carried one just like it, the morning you left.* Then: *Where have you seen that bag before?* In the photo on the fridge, where the gate is now open and the verandah is empty.
+
+The bag is new to the story. It joins the photo's change (row 1 of the unseen changes) to something you can see across the room.
+
+**What the test should answer:** Did you ever wonder how to move? Did you turn the room without being told twice? Did you spot the bag before the hint? Did you want to see the next room?
+
+All its wording is in `src/doll/content.ts`. It saves nothing: a reload starts it again.
+
 ## Risks worth watching
 
 - **Phone controls.** The first playtest nearly quit over them (too sensitive, too much pitch); v0.2 moving was "difficult and irritating"; v0.4 tap-to-walk took a window tap as a trip outside. v0.5 moves between authored standing points. Keep them calm and test every phase on a real phone.
