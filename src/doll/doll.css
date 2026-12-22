@@ -1,0 +1,37 @@
+/* The dollhouse kitchen test: its own HUD, over the shared cards and dialogs. */
+body.doll { background: #f0dfc4; }
+body.doll #crosshair, body.doll #exits, body.doll #target, body.doll #goal, body.doll #btn-level, body.doll #set-walk, body.doll #stick, body.doll #rotate-hint { display: none !important; }
+body.doll canvas#scene { cursor: grab; }
+body.doll canvas#scene.over { cursor: pointer; }
+body.doll canvas#scene.dragging { cursor: grabbing; }
+body.doll canvas#scene:focus-visible { outline: 3px solid #ffd27a; outline-offset: -4px; }
+body.doll .toast, body.doll.touch .toast { top: auto; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); }
+body.doll .panel { z-index: 2; }
+body.doll dialog.talk::backdrop { background: transparent; }
+
+/* What you're trying to find out */
+#ask { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); background: rgb(251 246 234 / 0.95); color: var(--ink); font-weight: 600; font-size: 1rem; line-height: 1.3; box-shadow: var(--shadow); border-color: var(--teal); }
+#ask.new { animation: pulse 0.9s ease-out 2; }
+
+/* One button per thing, for keyboards and screen readers. Fingers and mice use the picture itself. */
+#things button { position: fixed; left: 0; top: 0; width: 48px; height: 48px; min-height: 0; margin: -24px 0 0 -24px; padding: 0; opacity: 0; pointer-events: none; background: transparent; }
+#things button:focus-visible { opacity: 1; outline: none; border: 3px solid #fff; box-shadow: 0 0 0 3px var(--teal-dark), inset 0 0 0 2px var(--teal-dark); }
+#things button span { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); padding: 0.2em 0.7em; border-radius: 999px; background: var(--paper); white-space: nowrap; font-weight: 600; font-size: 1rem; box-shadow: var(--shadow); }
+
+/* A thing that only has a line to say says it where you tapped */
+#bubble { position: fixed; left: 0; top: 0; max-width: min(74vw, 19rem); width: max-content; margin: 0; padding: 0.5em 0.9em; background: var(--paper); border-radius: 12px; box-shadow: var(--shadow); font: 1.08rem/1.35 var(--font); pointer-events: none; animation: pop 0.16s ease-out; }
+#bubble b { display: block; font: 600 0.8rem/1.4 var(--ui); letter-spacing: 0.04em; color: var(--teal-dark); }
+@keyframes pop { from { opacity: 0; scale: 0.9; } to { opacity: 1; scale: 1; } }
+
+/* Looking closer: the words sit under the thing, never over it */
+#look { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 30rem); padding: 16px 20px 16px; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); font-family: var(--font); animation: rise 0.25s ease-out; }
+#look h2 { margin: 0 0 0.35em; font: 600 0.8rem var(--ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--terracotta); }
+#look p { margin: 0 0 0.45em; font-size: 1.15rem; line-height: 1.4; }
+#look button { display: block; margin: 0.7em 0 0 auto; }
+@keyframes rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@media (max-height: 480px) {
+  #look { left: auto; right: 16px; transform: none; bottom: auto; top: 76px; width: 17rem; }
+  #ask { left: 12px; top: max(12px, env(safe-area-inset-top)); transform: none; max-width: 60vw; }
+}
+body.reduced #look, body.reduced #bubble, body.reduced #ask.new { animation: none; }
+@media (prefers-reduced-motion: reduce) { #look, #bubble, #ask.new { animation: none; } }

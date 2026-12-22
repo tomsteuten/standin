@@ -14,6 +14,8 @@ Standing instructions for Claude working in this repository. Read `docs/design.m
 
 Stand-In is a short (15–20 minute), first-person, cosy-uncanny story game in the browser. You are Otherwhere's account 0017, the you who walked out at seventeen, standing in for one day in the life of the you who went back inside. It is built with Three.js, TypeScript and Vite. Rooms are modelled and lit by Python scripts run in headless Blender, baked to textures and exported as GLB. There is no backend, and progress is saved in localStorage. It deploys to GitHub Pages at https://tomsteuten.github.io/standin/.
 
+**On trial (v0.6): the dollhouse kitchen**, at `?dollhouse`. It drops walking and first person for a room you turn in your hands (`docs/design.md`, "The dollhouse test"). Until the owner decides, the first-person rules below apply to the main game only.
+
 ## How the owner works with you
 
 - The owner drives work with one-line prompts such as **"Do phase N and merge."** That is authorisation to build, test, open a PR and **merge it into `main`** once build and tests pass. The merge deploys.
@@ -38,20 +40,23 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 
 ## Code map
 
-- `src/content.ts`: all player-facing wording.
+- `src/entry.ts`: opens the first-person game, or the dollhouse test (`?dollhouse`).
+- `src/doll/`: the dollhouse test: `main.ts` (story, taps, HUD, test hooks `window.__doll`), `view.ts` (orbit camera), `room.ts` (loading, sinking walls), `content.ts` (all its wording).
+- `src/content.ts`: all player-facing wording for the first-person game.
 - `src/state.ts`: the save format (`SAVE_VERSION`), `restore()` validation, settings.
 - `src/main.ts`: boot, the opening card, targeting and inspecting, unseen changes, HUD, the loop, test hooks (`window.__standin`).
 - `src/player.ts`: first-person movement, collision (circle vs boxes), keyboard, mouse, touch stick and look.
 - `src/world/loadRoom.ts`: loads a room GLB and reads its naming conventions.
 - `src/sound.ts`: generated room tone, started only after the first click.
 - `tools/blender/lib.py`: shared Blender helpers (materials, boxes, booleans, bake, tonemap, export). `tools/blender/<room>.py`: one script per room or asset.
+- `tools/decals/make.py`: printed and handwritten pictures for the dollhouse (needs Pillow; writes straight to `public/img/`).
 - `scripts/`: `assets.mjs` (compression), `blender.mjs`, `budget.mjs`, `shots.mjs`.
 - `tests/`: Playwright specs; `helpers.ts` holds shared steps.
 - `docs/`: `design.md`, `roadmap.md`, `next.md` (handover for the next phase), `playtests.md`, `asset-prompts.md`, `img/` (previews and screenshots).
 
 ### Blender naming conventions (read by `loadRoom.ts`)
 
-`BAKED_*` is baked, drawn unlit. `COL_*` is an invisible collision box. `INT_<id>` is an invisible hit box for something you can look at closely. `SWAP_<id>` is a mesh whose picture the game swaps. `SPAWN` is an empty with a `yaw` property (degrees; 0 = north). Blender +Y (north) is three.js −Z.
+`BAKED_*` is baked, drawn unlit. `COL_*` is an invisible collision box. `INT_<id>` is an invisible hit box for something you can look at closely. `SWAP_<id>` is a mesh whose picture the game swaps. `SPAWN` is an empty with a `yaw` property (degrees; 0 = north). Blender +Y (north) is three.js −Z. The dollhouse rooms (`doll_*.py`) have their own names, listed at the top of `doll_kitchen.py`.
 
 ## Hard rules
 
@@ -85,5 +90,7 @@ Blender is the Ubuntu package (`apt-get install -y blender python3-numpy`, 4.0.x
 - **Concrete beats cosmic.** Never "timeline", "multiverse" or "parallel". 17 is the quiet signature; don't point at it.
 
 ## Playtest switches
+
+`?dollhouse` opens the dollhouse kitchen test. The others are for the first-person game.
 
 `?beat=N` (2, 3 or 4) opens the day at the start of that beat, as if the earlier beats went the expected way. `?beat=1` is a fresh morning. A restart drops the switch.

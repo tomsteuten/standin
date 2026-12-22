@@ -17,6 +17,12 @@ Ask three friends to play on their own phones, in portrait, in silence, start to
 9. **The question.** In their two sentences, does "will anyone notice?" or "pretending to be someone" come up? Do they name Val and Dad? Do they mention the gate?
 10. **Length and boredom.** Any stretch where they wander with nothing to do? Where did they nearly stop?
 
+## 4. The owner, on a phone, v0.5.0 (December 2026)
+
+**Movement is still broken.** "It's just so confusing trying to figure out where you can move to, and it feels a bit dull when you learn that you can just click on each item you're meant to, with the movement itself feeling pointless."
+
+**What we took from it:** two problems, not one. The first-person view hides the room, so no set of controls will explain where you can go; and glints turn exploring into a list. v0.6 tests a dollhouse view of the kitchen with no walking and no glints (`docs/design.md`, "The dollhouse test").
+
 ## 3. The owner, Android phone, v0.4.0 (7 December 2026)
 
 **Moving still feels bad.** One concrete case: they tapped the kitchen window to look there, the game picked the lawn behind the glass, and they walked outside.

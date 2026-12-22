@@ -6,17 +6,23 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 
 const BUDGET_KB = 1500; // see CLAUDE.md "Budget"
-let total = 0;
+// Two games share the site: the first-person one, and the dollhouse test (?dollhouse). A player loads one or the other,
+// so each is counted with the shared code and its own rooms and pictures (doll_*).
+const files = [];
 const walk = (d) => {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
     if (statSync(p).isDirectory()) { if (f !== 'sound') walk(p); continue; }
     // Text compresses on the wire; count gzip size for it, raw size for binaries.
     const size = /\.(js|css|html|json|svg)$/.test(f) ? gzipSync(readFileSync(p)).length : statSync(p).size;
-    total += size;
+    files.push({ f, size, text: /\.(js|css|html)$/.test(f) });
   }
 };
 walk('dist');
-const kb = Math.round(total / 1024);
-console.log(`first load: ${kb} KB of ${BUDGET_KB} KB budget`);
-if (kb > BUDGET_KB) { console.error('Over the first-load budget.'); process.exit(1); }
+let over = false;
+for (const [name, mine] of [['first person', (f) => !f.startsWith('doll_')], ['dollhouse', (f) => f.startsWith('doll_')]]) {
+  const kb = Math.round(files.filter((x) => x.text || mine(x.f)).reduce((a, x) => a + x.size, 0) / 1024);
+  console.log(`first load, ${name}: ${kb} KB of ${BUDGET_KB} KB budget`);
+  over ||= kb > BUDGET_KB;
+}
+if (over) { console.error('Over the first-load budget.'); process.exit(1); }

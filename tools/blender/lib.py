@@ -19,6 +19,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -438,3 +439,381 @@ def render_preview(path, cam_loc, look_at, res=(480, 270), samples=48, lens=18):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(cam)
+
+
+# ---------------------------------------------------------------- finer modelling (the dollhouse rooms)
+
+def _new_mesh(name, verts, faces, material=None, smooth=True):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    if smooth:
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    if material:
+        me.materials.append(material)
+    return _link(bpy.data.objects.new(name, me))
+
+
+def rbox(name, x0, y0, z0, x1, y1, z1, material=None, r=0.01, seg=3):
+    """A box with properly rounded edges: flat faces stay flat, edges catch the light."""
+    cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
+    hx, hy, hz = (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2
+    v = [(sx * hx, sy * hy, sz * hz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    o = _new_mesh(name, v, f, material)
+    o.location = (cx, cy, cz)
+    mod = o.modifiers.new("bevel", "BEVEL")
+    mod.width = min(r, (x1 - x0) * 0.49, (y1 - y0) * 0.49, (z1 - z0) * 0.49)
+    mod.segments = seg
+    mod.limit_method = "ANGLE"
+    mod.harden_normals = True
+    o.data.use_auto_smooth = True
+    o.data.auto_smooth_angle = math.radians(40)
+    return o
+
+
+def lathe(name, profile, x, y, z, material=None, seg=32):
+    """Spin a profile [(radius, height), ...] about a vertical axis: cups, pots, bodies, table legs."""
+    v, f = [], []
+    n = len(profile)
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        v += [(x + r * math.cos(a), y + r * math.sin(a), z + h) for r, h in profile]
+    for i in range(seg):
+        j = (i + 1) % seg
+        f += [(i * n + k, j * n + k, j * n + k + 1, i * n + k + 1) for k in range(n - 1)]
+    o = _new_mesh(name, v, f, material)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.use_auto_smooth = True
+    o.data.auto_smooth_angle = math.radians(50)
+    return o
+
+
+def tube(name, pts, r, material=None, res=3, cyclic=False, sides=2):
+    """A round tube through points (smoothed): taps, chrome chair frames, straps, stalks."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = sides
+    cu.resolution_u = res
+    cu.use_fill_caps = True
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(pts) - 1)
+    for p, c in zip(sp.bezier_points, pts):
+        p.co = c
+        p.handle_left_type = p.handle_right_type = "AUTO"
+    sp.use_cyclic_u = cyclic
+    o = _link(bpy.data.objects.new(name, cu))
+    if material:
+        cu.materials.append(material)
+    me = bpy.data.meshes.new_from_object(o)  # (a curve needs no scene update to become a mesh)
+    bpy.data.objects.remove(o)
+    o = _link(bpy.data.objects.new(name, me))
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    return o
+
+
+def sheet(name, fn, nu, nv, material=None, thick=0.004):
+    """Cloth: a grid fn(u, v) -> (x, y, z) with u, v in 0..1, given a little thickness."""
+    v = [fn(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+    f = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i)
+         for j in range(nv) for i in range(nu)]
+    o = _new_mesh(name, v, f, material)
+    mod = o.modifiers.new("thick", "SOLIDIFY")
+    mod.thickness = thick
+    mod.offset = 0
+    mod.use_quality_normals = True
+    return o
+
+
+def ball(name, x, y, z, r, material=None, scale=(1, 1, 1), seg=20, rough=0.0, seed=0):
+    """A sphere, optionally squashed, optionally lumpy (leaves, hedges)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=max(6, seg // 2), radius=1)
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(me)
+    bm.free()
+    o = _link(bpy.data.objects.new(name, me))
+    rnd = np.random.default_rng(seed)
+    ph = rnd.uniform(0, 6.28, 6)
+    for vert in o.data.vertices:
+        c = vert.co
+        k = 1.0
+        if rough:
+            k += rough * (math.sin(5 * c.x + ph[0]) * math.sin(6 * c.y + ph[1]) + 0.6 * math.sin(9 * c.z + ph[2] + 4 * c.x))
+        vert.co = (x + c.x * r * scale[0] * k, y + c.y * r * scale[1] * k, z + c.z * r * scale[2] * k)
+    o.data.update()
+    if material:
+        o.data.materials.append(material)
+    return o
+
+
+def noise_mat(name, c1, c2, scale=(1, 1, 1), detail=3.0, rough=0.7, lo=0.35, hi=0.65):
+    """Two colours mixed by stretched noise: wood grain, grass, enamel, plaster."""
+    if name in _mats:
+        return _mats[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = scale
+    no = nt.nodes.new("ShaderNodeTexNoise")
+    no.inputs["Scale"].default_value = 1.0
+    no.inputs["Detail"].default_value = detail
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = lo, (*srgb(c1), 1)
+    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = hi, (*srgb(c2), 1)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], no.inputs["Vector"])
+    nt.links.new(no.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = rough
+    _mats[name] = m
+    return m
+
+
+# ---------------------------------------------------------------- cleaner baking: colour and light apart
+# Colour has no noise, so it is baked sharp. Light is smooth, so it is baked smaller, denoised using each texel's
+# position and normal (this Blender has no denoiser), and multiplied back in.
+
+def face_outwards(o):
+    """Baking looks out from the front of each face, so inside-out parts bake black. Closed parts turn outwards;
+    open ones (a disc of tea, a label) turn to face up or south."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    seen = set()
+    flip = []
+    for start in bm.faces:
+        if start in seen:
+            continue
+        part, stack = [], [start]
+        seen.add(start)
+        while stack:
+            f = stack.pop()
+            part.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        bmesh.ops.recalc_face_normals(bm, faces=part)
+        if any(len(e.link_faces) == 1 for f in part for e in f.edges):
+            if sum((f.normal.z - 0.5 * f.normal.y) * f.calc_area() for f in part) < 0:
+                flip += part
+    if flip:
+        bmesh.ops.reverse_faces(bm, faces=flip)
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def merge_alike(objs):
+    """Apply modifiers and join objects that share a group, gloss and texture density. Hundreds become a few dozen."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.convert(target="MESH")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    buckets = {}
+    for o in objs:
+        buckets.setdefault((o.get("grp", "core"), o.get("gloss", 0.0), o.get("dens", 1.0)), []).append(o)
+    for b in buckets.values():
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in b:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = b[0]
+        if len(b) > 1:
+            bpy.ops.object.join()
+        face_outwards(b[0])
+    return [b[0] for b in buckets.values()]
+
+
+def unwrap_dense(objs):
+    """Unwrap each object at a real-world scale (times o['dens']), ready to pack together."""
+    for o in objs:
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        me = o.data
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
+        me.uv_layers.new(name="UVMap")
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0, area_weight=0.0,
+                                 correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers[0].data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        a3 = a2 = 0.0
+        for p in me.polygons:
+            a3 += p.area
+            q = uv[p.loop_start:p.loop_start + p.loop_total]
+            a2 += abs(np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1])) / 2
+        uv *= math.sqrt(a3 / max(a2, 1e-12)) * float(o.get("dens", 1.0)) * 0.1
+        me.uv_layers[0].data.foreach_set("uv", uv.ravel())
+
+
+def join_groups(objs, name):
+    """Join objects, remembering each one's o['grp'] as a vertex group and o['gloss'] as a vertex colour."""
+    for o in objs:
+        g = o.vertex_groups.new(name="G_" + o.get("grp", "core"))
+        g.add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        ca = o.data.color_attributes.new(name="Col", type="BYTE_COLOR", domain="POINT")
+        k = float(o.get("gloss", 0.0))
+        ca.data.foreach_set("color", [k, k, k, 1.0] * len(o.data.vertices))
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    o = bpy.context.active_object
+    o.name = name
+    return o
+
+
+def pack(o, margin=0.0025):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=margin, margin_method="FRACTION", shape_method="AABB", scale=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def split_groups(o):
+    """Undo join_groups: one object per group, still sharing the atlas. Returns {group: object}."""
+    out = {}
+    names = [g.name for g in o.vertex_groups]
+    for gname in names:
+        if len(names) - len(out) == 1:
+            break
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="DESELECT")
+        bpy.ops.object.vertex_group_set_active(group=gname)
+        bpy.ops.object.vertex_group_select()
+        bpy.ops.mesh.separate(type="SELECTED")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        out[gname[2:]] = next(x for x in bpy.context.selected_objects if x is not o)
+    out[next(n for n in names if n[2:] not in out)[2:]] = o
+    for x in out.values():
+        x.vertex_groups.clear()
+    return out
+
+
+def _bake_pass(o, size, kind, samples, name, **kw):
+    img = bpy.data.images.new(name, size, size, float_buffer=True, alpha=True)
+    img.generated_color = (0, 0, 0, 0)
+    for slot in o.material_slots:
+        nt = slot.material.node_tree
+        node = nt.nodes.get("BAKE") or nt.nodes.new("ShaderNodeTexImage")
+        node.name = "BAKE"
+        node.image = img
+        nt.nodes.active = node
+    scene = bpy.context.scene
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 6
+    scene.cycles.diffuse_bounces = 4
+    scene.cycles.sample_clamp_indirect = 4.0
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.bake(type=kind, margin=0, use_clear=True, **kw)
+    px = np.empty(size * size * 4, np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(size, size, 4)
+
+
+def _denoise(light, pos, nrm, mask, passes=5, sigma=0.05):
+    """Edge-avoiding wavelet filter: averages texels that are near each other in the room and face the same way."""
+    k1 = np.array([1, 4, 6, 4, 1], np.float32) / 16
+    out = light.copy()
+    for lvl in range(passes):
+        s = 1 << lvl
+        acc = np.zeros_like(out)
+        wsum = np.zeros(out.shape[:2] + (1,), np.float32)
+        lum = np.log1p(out.mean(axis=2, keepdims=True) * 4)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                sh = (dy * s, dx * s)
+                q = lambda a: np.roll(a, sh, (0, 1))  # noqa: E731
+                d2 = ((q(pos) - pos) ** 2).sum(2, keepdims=True)
+                w = np.exp(-d2 / (2 * (sigma * s) ** 2))
+                w *= np.clip((q(nrm) * nrm).sum(2, keepdims=True), 0, 1) ** 24
+                w *= np.exp(-np.abs(q(lum) - lum) / (0.35 / (lvl + 1) ** 0.5))
+                w *= q(mask) * k1[dy + 2] * k1[dx + 2]
+                acc += q(out) * w
+                wsum += w
+        out = np.where(wsum > 1e-6, acc / np.maximum(wsum, 1e-6), out)
+    return out
+
+
+def _bleed(rgb, mask, n):
+    """Grow each island's edge outwards, so mipmaps never pick up a neighbour's colour."""
+    rgb, mask = rgb.copy(), mask.copy()
+    for _ in range(n):
+        acc, cnt = np.zeros_like(rgb), np.zeros_like(mask)
+        for sh in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            m = np.roll(mask, sh, (0, 1))
+            acc += np.roll(rgb, sh, (0, 1)) * m
+            cnt += m
+        new = (mask == 0) & (cnt > 0)
+        rgb = np.where(new, acc / np.maximum(cnt, 1), rgb)
+        mask = np.where(new, 1.0, mask).astype(np.float32)
+    return rgb, mask
+
+
+def _resize(a, n):
+    """Bilinear resize of a square image."""
+    s = a.shape[0]
+    if s == n:
+        return a
+    t = np.clip((np.arange(n) + 0.5) * s / n - 0.5, 0, s - 1)
+    i0 = t.astype(int)
+    i1 = np.minimum(i0 + 1, s - 1)
+    f = (t - i0).astype(np.float32)
+    r = a[i0] * (1 - f)[:, None, None] + a[i1] * f[:, None, None]
+    return r[:, i0] * (1 - f)[None, :, None] + r[:, i1] * f[None, :, None]
+
+
+def bake_clean(o, path, size, light_size, samples, exposure=1.0, fill=None, least=None):
+    """Bake colour and light apart, denoise the light, recombine, tone-map, save.
+    fill(pos, normal) -> light to use instead where it isn't 0 (surfaces the bake can't light).
+    least(pos) -> the darkest the light may get there."""
+    nrm = _bake_pass(o, light_size, "NORMAL", 1, "b_nrm", normal_space="OBJECT")
+    pos = _bake_pass(o, light_size, "POSITION", 1, "b_pos")
+    irr = _bake_pass(o, light_size, "DIFFUSE", samples, "b_irr", pass_filter={"DIRECT", "INDIRECT"})
+    mask = (nrm[..., :3].sum(2, keepdims=True) > 0.01).astype(np.float32)
+    n = nrm[..., :3] * 2 - 1
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+    if fill:
+        f = fill(pos[..., :3], n)[..., None]
+        irr = np.where(f > 0, f, irr[..., :3]).astype(np.float32)
+    if least:
+        irr[..., :3] = np.maximum(irr[..., :3], least(pos[..., :3])[..., None])
+    light = _denoise(irr[..., :3], pos[..., :3], n, mask)
+    light, _ = _bleed(light, mask, 10)
+    alb = _bake_pass(o, size, "DIFFUSE", 8, "b_alb", pass_filter={"COLOR"})
+    amask = _bake_pass(o, size, "NORMAL", 1, "b_nrm2", normal_space="OBJECT")
+    amask = (amask[..., :3].sum(2, keepdims=True) > 0.01).astype(np.float32)
+    rgb, _ = _bleed(alb[..., :3] * _resize(light, size), amask, 14)
+    img = bpy.data.images.new("b_out", size, size, float_buffer=True)
+    img.pixels.foreach_set(np.concatenate([rgb, np.ones((size, size, 1), np.float32)], 2).astype(np.float32).ravel())
+    return tonemap_save(img, path, exposure=exposure)
