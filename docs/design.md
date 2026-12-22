@@ -128,24 +128,48 @@ The player character has no name and no visible body. Otherwhere appears only as
 - **People appear as a hat and a silhouette.** That's cheaper to build, avoids uncanny faces, and suits the tone.
 - **First person kept**, browser kept, Three.js kept, for the reasons above.
 
-## The dollhouse test (v0.6, `?dollhouse`)
+## The dollhouse (v0.6, kept in v0.7, `?dollhouse`)
 
-*A test, not yet the design. If the owner finds it fun on a phone, it replaces first person; if not, the project stops.*
+*The owner tested the kitchen on a phone and is keeping it: this replaces first person. The kitchen (v0.6) and the verandah (v0.7) are built. The other rooms, the rest of the day's script and saving are still to come; until they are, the address without `?dollhouse` opens the old first-person game.*
 
 **Why.** Moving in first person has failed four times on a portrait phone. The view is a letterbox: you never see the whole room, so you can't tell where you can go. And once you learn that glints mark what matters, walking is only a delay between taps. So: no walking and no glints.
 
-**What it is.** The kitchen as a model you turn in your hands, with the near walls sunk out of the way and Val's side of the fence behind it.
+**What it is.** Each room is a model you turn in your hands, with the near walls sunk out of the way.
 
 - **Drag** turns the room; **pinch** (or the wheel) zooms. **Tap** a story thing to look closer: the camera goes to it, and the words sit underneath, never over it. Tap anything else and it answers with one line where you tapped.
-- **A question sends you looking.** Val pops up over the fence: *Is your dad still coming for his tea tonight? What time's he due?* You can bluff (*Seven, I think?* / *Is he?*) or say *Hang on. Let me check.* The right answer is only on offer once you've read the calendar, which hangs on the wall that is out of sight when you start.
-- **People at eye level.** Talking drops the camera to stand at the sink, face to face through the window.
-- **One change, big enough to catch.** While your back is to the room, a **packed red bag** appears by the hall door. Nobody says so. A hint comes only after 16 seconds. *Canvas, and packed. It wasn't here a minute ago. / You carried one just like it, the morning you left.* Then: *Where have you seen that bag before?* In the photo on the fridge, where the gate is now open and the verandah is empty.
+- **A question sends you looking.** Somebody asks you something only the traveller would know. You can bluff, or go and check. The right answer is only on offer once you've found it, and it is always on the side you can't see when you start.
+- **People at eye level.** Talking drops the camera to face them.
+- **One change per room, big enough to catch,** made while your back is turned. Nobody says so. A hint comes only after 16 seconds.
 
-The bag is new to the story. It joins the photo's change (row 1 of the unseen changes) to something you can see across the room.
+All its wording is in `src/doll/content.ts`. It saves nothing yet: a reload starts it again (about five minutes in all).
 
-**What the test should answer:** Did you ever wonder how to move? Did you turn the room without being told twice? Did you spot the bag before the hint? Did you want to see the next room?
+**One night, not one morning.** You both stood at the gate at *night* (the row, the porch light, the kettle). The photo on the fridge is from *the morning after*: the gate shut, the bag still on the verandah.
 
-All its wording is in `src/doll/content.ts`. It saves nothing: a reload starts it again.
+### Morning: the kitchen
+
+Val pops up over the fence: *Is your dad still coming for his tea tonight? What time's he due?* The answer is on the calendar, on the wall behind you. While you talk to her, a **packed red bag** appears by the hall door. *Where have you seen that bag before?* In the photo on the fridge, where the gate is now open and the verandah is empty.
+
+### Evening: the verandah at dusk
+
+- **The card**: **6.10 pm** · *The light's gone gold. Someone's knocking at the front door.* → **Answer the door**
+- **The room**: the front of the house in the fridge photo, in low sun, with the porch light on. **Dad** is sitting on the step with a pudding beside him, looking at the sky. He calls you over (captions): *There you are. Come and sit out the front with me.* · *Look at that sky.* · *It'll be gone in ten minutes, this light.*
+- **Dad**: *I've got my key. I just thought I'd knock. Felt like a knocking sort of night.* · *Funny. I came up the path and thought, that's the gate. I hadn't thought about that gate in years.* · *You remember what I said to you that night? At the gate?*
+  - **Something about the porch light?** → *Was it? Maybe it was. I know I put the kettle on.*
+  - **I don't remember.** → *No. Nor do I, some days. I know I put the kettle on.*
+  - **Give me a minute.** → *You have a think, love. I'll mind the sky.* (You go and look.)
+  - **Nothing. You put the kettle on.** (once you've read the letter) → *That's right. I didn't say a thing.*
+- **The letter** is in the letterbox. Its little door faces the house, so you only see it by turning the room round. (The kitchen list says *STAMPS, for the letter!!*) *For Dad, in their rounder handwriting. No stamp. It isn't even stuck down.* / *"I never said thanks for that night at the gate. You didn't say anything. You just put the kettle on."* / *Your night at the gate went differently.*
+- After your answer: *He looks at you a moment too long. Then he looks back at the street.* · Dad: *Five more minutes of this, then I'm starving.*
+- **The change**, behind your back while you talk: the front gate stands **open**, with the **red bag** on the path beside it. *It was shut a minute ago. And there's the red bag, packed.* / *That's how it looked the night you left.*
+- **Dad again**: *Gate's open.*
+  - **I'll shut it.** → *No, leave it, love. I always did.*
+  - **It was shut a minute ago.** → *Was it? Leave it, love. I always did.*
+  - → *He says it like someone who waited up.* · Dad: *Come on, then. I'm starving.*
+- **Dinner** (card, from the script below), ending *"Night, Possum."* It answers the carried question: somebody noticed.
+
+**Differences from the script below.** Dad starts on the step rather than behind the flyscreen, so there is a face in the picture from the first second. The letter moves from the hall table to the letterbox. Taking it, or giving it to Dad, waits for the marks to be ported with the rest of the day. *Gate's open / I always did* is new: it's your dad, from your life, showing through.
+
+**What to watch for:** Did they turn the room without being told? Did they find the letter before the hint? Did they catch the gate? Did "Possum" land? Did they want to see the night?
 
 ## Risks worth watching
 
