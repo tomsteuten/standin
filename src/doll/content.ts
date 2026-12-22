@@ -6,7 +6,7 @@ export const CANVAS_LABEL =
 
 export const OPENING = {
   kicker: 'Otherwhere Travel Co. · Stand-In Services',
-  account: 'Account 0017 · dollhouse test',
+  account: 'Account 0017 · work in progress',
   lines: [
     'You and they were the same person until you were seventeen.',
     'One night you both stood at the front gate of No. 17 with a packed bag. They went back inside. You didn’t.',
@@ -125,6 +125,7 @@ export const V_LOOKS: Record<string, Look> = {
 };
 
 export const V_LINES: Record<string, { label: string; say: string }> = {
+  dad: { label: 'Dad', say: 'He’s watching the sky.' },
   door: { label: 'The flyscreen', say: 'Shut, to keep the mozzies out.' },
   number: { label: 'The number', say: 'Somebody’s kept it straight.' },
   porchlight: { label: 'The porch light', say: 'On already, and it isn’t dark yet.' },
@@ -210,7 +211,7 @@ export const END: Panel = {
   kicker: 'That’s all there is so far',
   title: 'Somebody noticed',
   body: [
-    'That’s the kitchen and the verandah. The night comes next.',
+    'That’s the kitchen and the verandah. The rest of the day is still being built.',
     'Did you find the letter before the hint? Did you catch the gate? Did you want to see what happens when the phone rings?',
   ],
   button: 'Play again',

@@ -1,14 +1,18 @@
-// The dollhouse kitchen test (?dollhouse): one room you turn in your hands. No walking.
-// Drag to turn, tap anything to look closer, answer Val at eye level, and catch the one thing that changes.
-// It is a two-minute test, so it saves nothing: a reload starts it again. It never touches the main game's save.
+// The dollhouse (?dollhouse): rooms you turn in your hands. No walking. The kitchen in the morning, then the verandah at dusk.
+// Drag to turn, tap anything to look closer, answer people at eye level, and catch the one thing that changes.
+// It saves nothing yet: a reload starts it again. It never touches the first-person game's save.
+// ?dollhouse=verandah starts at dusk.
 import * as THREE from 'three';
 import './doll.css';
 import { UI as SHARED } from '../content';
-import { setSound, startSound, tick as tickSound } from '../sound';
+import { knock, outdoors, setSound, startSound, tick as tickSound } from '../sound';
 import { loadSettings, saveSettings } from '../state';
 import * as ui from '../ui';
-import { CANVAS_LABEL, END, GOAL, HANG_ON, HINTS, LINES, LOOKS, OPENING, UI, VAL, VAL_BYE, valAsks } from './content';
-import { DollRoom, print } from './room';
+import {
+  CANVAS_LABEL, DAD_AFTER, DAD_GATE, DINNER, END, EVENING, GOAL, HANG_ON, HINTS, OPENING, UI, V_GOAL, V_HINTS, VAL_BYE, dadAsks, valAsks,
+} from './content';
+import { DollRoom, print, type Hit } from './room';
+import { KITCHEN, VERANDAH, type Place, type Shot } from './sets';
 import { View, type Orbit } from './view';
 
 declare const __BUILD__: string;
@@ -29,11 +33,13 @@ document.body.classList.toggle('reduced', settings.reducedMotion);
 canvas.setAttribute('aria-label', CANVAS_LABEL);
 
 // ------------------------------------------------------------------ the story so far
-/** start: looking around. calling: Val's up. find/tell: her question. spot: something's changed. bag: where from? */
-type Phase = 'start' | 'calling' | 'find' | 'tell' | 'spot' | 'bag' | 'end';
+/** The same shape in both rooms. start: looking around. calling: somebody wants you. find/tell: their question.
+ *  spot: something's changed. Then, in the kitchen, bag: where from? On the verandah, tea: Dad's ready to go in. */
+type Phase = 'start' | 'calling' | 'find' | 'tell' | 'spot' | 'bag' | 'tea' | 'end';
 type Mode = 'opening' | 'room' | 'close' | 'talk' | 'end';
 let mode: Mode = 'opening';
 let phase: Phase = 'start';
+let here: Place = new URLSearchParams(location.search).get('dollhouse') === 'verandah' ? VERANDAH : KITCHEN;
 let phaseTime = 0;
 let hintsShown = 0;
 let clock = 0;
@@ -42,6 +48,8 @@ let nextCall = 0;
 let closeId: string | null = null;
 let answer = -1;
 const looked = new Set<string>();
+/** What changed while your back was turned: the bag in the kitchen, the gate on the verandah. */
+let changed = false;
 let bagSeen = false;
 let photoNoticed = false;
 
@@ -65,12 +73,16 @@ function gradient(w: number, h: number, draw: (g: CanvasRenderingContext2D) => v
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-scene.background = gradient(4, 256, (g) => {
-  const l = g.createLinearGradient(0, 0, 0, 256);
-  for (const [k, c] of [[0, '#bcd9de'], [0.45, '#e6e6d6'], [1, '#f3dfbf']] as const) l.addColorStop(k, c);
-  g.fillStyle = l;
-  g.fillRect(0, 0, 4, 256);
-});
+function sky(stops: Place['sky']) {
+  scene.background = gradient(4, 256, (g) => {
+    const l = g.createLinearGradient(0, 0, 0, 256);
+    for (const [k, c] of stops) l.addColorStop(k, c);
+    g.fillStyle = l;
+    g.fillRect(0, 0, 4, 256);
+  });
+  document.body.style.background = stops[stops.length - 1][1];
+}
+sky(here.sky);
 /** A soft shadow to sit things on. */
 function shadow(w: number, d: number, strength: number, edge: number): THREE.Mesh {
   const tex = gradient(128, 128, (g) => {
@@ -88,41 +100,32 @@ let room: DollRoom | null = null;
 const prints: Record<string, THREE.Texture> = {};
 
 // ------------------------------------------------------------------ where the camera goes
-const HOME_YAW = 0.41;
 /** The orbit that fits a w x h patch of the world on this screen. */
 function fit(w: number, h: number, fov: number): number {
   const t = Math.tan(rad(fov) / 2) * 2;
   return Math.max(w / (t * view.camera.aspect), h / t);
 }
-function home(yaw = HOME_YAW): Orbit {
-  const tall = view.camera.aspect < 1;
-  // On a tall screen the corners run off the sides a little, so the things in the room stay big enough to tap.
-  return { x: tall ? -0.18 : 0, y: 0.85, z: tall ? -0.55 : -0.7, yaw, pitch: rad(tall ? 39 : 33), dist: fit(tall ? 4.85 : 7.4, 5.9, 26), fov: 26, lift: 0 };
+function orbit(s: Shot, lift = 0): Orbit {
+  const fov = s.fov ?? 26;
+  return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: rad(s.pitch), dist: fit(s.w, s.h, fov), fov, lift };
 }
-/** Looking closer: from which side, how steeply, and how much of the world to show. */
-const CLOSE: Record<string, { yaw: number; pitch: number; w: number; h: number }> = {
-  card: { yaw: 0, pitch: 62, w: 0.36, h: 0.4 },
-  mug: { yaw: 0.05, pitch: 16, w: 0.34, h: 0.4 },
-  calendar: { yaw: Math.PI, pitch: 5, w: 0.62, h: 1.35 },
-  list: { yaw: 0, pitch: 6, w: 0.34, h: 0.68 },
-  photo: { yaw: 0, pitch: 5, w: 0.36, h: 0.66 },
-  bag: { yaw: 0.36, pitch: 24, w: 0.95, h: 1.2 },
-};
+const homeYaw = () => here.home.tall.yaw;
+function home(yaw = homeYaw()): Orbit {
+  return { ...orbit(view.camera.aspect < 1 ? here.home.tall : here.home.wide), yaw };
+}
+/** On a phone held sideways the words sit beside the picture, not under it. */
+const flat = () => innerHeight < 480;
 function closeOrbit(id: string): Orbit {
-  const c = CLOSE[id];
-  const p = room!.hits.get(id)!.box.getCenter(new THREE.Vector3());
-  const wide = innerHeight < 480;
-  return { x: p.x, y: p.y, z: p.z, yaw: c.yaw, pitch: rad(c.pitch), dist: fit(c.w * (wide ? 2.4 : 1), wide ? c.h * 0.62 : c.h, 26), fov: 26, lift: wide ? 0 : 0.13 };
+  const c = here.close[id];
+  const { x, y, z } = room!.hits.get(id)!.box.getCenter(new THREE.Vector3());
+  return flat() ? orbit({ ...c, x, y, z, w: c.w * 2.4, h: c.h * 0.62 }) : orbit({ ...c, x, y, z }, 0.13);
 }
-/** At eye level, standing at the sink, with Val across the fence. */
-function valOrbit(): Orbit {
-  return { x: 0.2, y: 1.36, z: -4.0, yaw: 0, pitch: rad(2), dist: fit(1.15, 1.9, 30), fov: 30, lift: innerHeight < 480 ? 0.2 : 0.14 };
-}
+const talkOrbit = (): Orbit => orbit(here.person.shot, here.person.lift + (flat() ? 0.06 : 0));
 const FREE = { yaw0: -Infinity, yaw1: Infinity, pitch0: rad(14), pitch1: rad(64) };
-const view = new View({ x: 0, y: 0.85, z: -0.5, yaw: HOME_YAW + 1.1, pitch: rad(24), dist: 20, fov: 26, lift: 0 });
+const view = new View({ x: 0, y: 0.85, z: -0.5, yaw: homeYaw() + 1.1, pitch: rad(24), dist: 20, fov: 26, lift: 0 });
 
 const secs = (s: number) => (settings.reducedMotion ? 0 : s);
-async function goHome(yaw = HOME_YAW, s = 1.1) {
+async function goHome(yaw = homeYaw(), s = 1.1) {
   const h = home(yaw);
   await view.go(h, secs(s));
   view.limits = { ...FREE, dist0: h.dist * 0.42, dist1: h.dist * 1.25 };
@@ -133,7 +136,7 @@ function resize() {
   view.resize(innerWidth / innerHeight);
   if (view.moving || !room) return;
   if (mode === 'close' && closeId) view.now = closeOrbit(closeId);
-  else if (mode === 'talk') view.now = valOrbit();
+  else if (mode === 'talk') view.now = talkOrbit();
   else {
     const h = home(view.now.yaw);
     view.now = { ...h, pitch: view.now.pitch };
@@ -153,8 +156,9 @@ lookBox.setAttribute('aria-labelledby', 'look-title');
 hud.append(ask, things, bubble, lookBox);
 document.querySelector('.corner')!.after(things); // Tab: the corner buttons, then the room
 
+const GOALS: Partial<Record<Place['id'], Partial<Record<Phase, string>>>> = { kitchen: GOAL, verandah: V_GOAL };
 function syncAsk() {
-  const text = phase === 'find' ? GOAL.find : phase === 'tell' ? GOAL.tell : phase === 'bag' ? GOAL.bag : '';
+  const text = GOALS[here.id]?.[phase] ?? '';
   const show = !!text && mode === 'room';
   if (show && ask.textContent !== text) {
     ask.textContent = text;
@@ -165,28 +169,31 @@ function syncAsk() {
   ask.hidden = !show;
 }
 ask.addEventListener('click', () => {
-  if (phase === 'find' || phase === 'tell') void talkToVal();
+  if (personUp()) void talkTo();
   else if (phase === 'bag') void lookCloser('bag');
 });
 
 const thingButtons = new Map<string, HTMLButtonElement>();
 function buildThings() {
-  const order = ['val', ...Object.keys(CLOSE), ...Object.keys(LINES)];
+  thingButtons.clear();
+  things.replaceChildren();
+  const order = new Set([here.person.id, ...Object.keys(here.close), ...Object.keys(here.lines)]);
   for (const id of order) {
-    const label = id === 'val' ? VAL.label : (LOOKS[id] ?? LINES[id]).label;
+    const label = id === here.person.id ? here.person.label : (here.looks[id] ?? here.lines[id]).label;
     const b = el('button', {}, el('span', { textContent: label }));
     b.dataset.thing = id;
     b.addEventListener('click', () => use(id));
     b.addEventListener('focus', () => {
-      // If its wall has sunk, turn the room to face it.
-      const h = room!.hits.get(id)!;
-      if (mode === 'room' && room!.isDown(h.wall) && b.matches(':focus-visible')) void goHome(view.now.yaw + Math.PI);
+      // If its wall has sunk, or it faces away, turn the room round to it.
+      if (mode === 'room' && outOfReach(room!.hits.get(id)!) && b.matches(':focus-visible')) void goHome(view.now.yaw + Math.PI);
     });
     thingButtons.set(id, b);
     things.append(b);
   }
 }
-const present = (id: string) => (id === 'bag' ? room!.bag.visible : id === 'val' ? valUp() : true);
+const outOfReach = (h: Hit) => room!.outOfReach(h, view.camera.position);
+const present = (id: string) =>
+  id === 'bag' || id === 'gate_open' ? changed : id === 'gate' ? !changed : id === 'val' ? personUp() : true;
 const v3 = new THREE.Vector3();
 function screenPos(id: string): { x: number; y: number } | null {
   const h = room?.hits.get(id);
@@ -209,7 +216,7 @@ function placeThings() {
 
 let bubbleTimer = 0;
 function say(id: string, x: number, y: number) {
-  const l = LINES[id];
+  const l = here.lines[id];
   bubble.replaceChildren(el('b', { textContent: l.label }), l.say);
   bubble.hidden = true;
   void bubble.offsetWidth; // restart the pop
@@ -232,16 +239,16 @@ function ripple(x: number, y: number) {
 // ------------------------------------------------------------------ doing things
 function use(id: string, x?: number, y?: number) {
   if (view.moving && mode !== 'room') return;
-  if (id === 'val' || (id === 'window' && phase === 'calling')) return void talkToVal();
-  if (CLOSE[id]) return void lookCloser(id);
+  if (personUp() && (id === here.person.id || (here === KITCHEN && id === 'window' && phase === 'calling'))) return void talkTo();
+  if (here.close[id]) return void lookCloser(id);
   tickSound();
   const p = x === undefined ? screenPos(id) : { x, y: y! };
   if (p) say(id, p.x, p.y);
 }
 
 async function lookCloser(id: string) {
-  const changedPhoto = id === 'photo' && room!.bag.visible;
-  const news = (id === 'bag' && !bagSeen) || (changedPhoto && !photoNoticed);
+  const changedPhoto = id === 'photo' && changed;
+  const news = (id === 'bag' && !bagSeen) || (id === 'gate_open' && phase === 'spot') || (changedPhoto && !photoNoticed);
   tickSound(news);
   mode = 'close';
   closeId = id;
@@ -259,8 +266,8 @@ async function lookCloser(id: string) {
   if (closeId !== id || mode !== 'close') return;
   const yaw = view.now.yaw;
   view.limits = { yaw0: yaw - 0.5, yaw1: yaw + 0.5, pitch0: Math.max(0.02, o.pitch - 0.3), pitch1: o.pitch + 0.3, dist0: o.dist * 0.6, dist1: o.dist * 1.2 };
-  const l = changedPhoto ? LOOKS.photo_changed : LOOKS[id];
-  const lines = changedPhoto && !bagSeen ? LOOKS.photo_changed_first.say : l.say;
+  const l = changedPhoto ? here.looks.photo_changed : here.looks[id];
+  const lines = changedPhoto && !bagSeen ? here.looks.photo_changed_first.say : l.say;
   const back = el('button', { className: 'primary', id: 'look-back', textContent: UI.back });
   back.addEventListener('click', () => void stepBack());
   lookBox.replaceChildren(el('h2', { id: 'look-title', textContent: l.title }), ...lines.map((t) => el('p', { textContent: t })), back);
@@ -275,49 +282,110 @@ async function stepBack() {
   lookBox.hidden = true;
   closeId = null;
   mode = 'room';
-  if (id === 'calendar' && phase === 'find') setPhase('tell');
+  if (id === ANSWER[here.id] && phase === 'find') setPhase('tell');
   if (id === 'bag' && phase === 'spot') setPhase('bag');
-  const over = bagSeen && photoNoticed;
+  if (id === 'gate_open' && phase === 'spot') setPhase('tea');
+  const over = here === KITCHEN && bagSeen && photoNoticed;
   if (over) setPhase('end');
   syncAsk();
   canvas.focus({ preventScroll: true });
   // Step back to the side you were looking from, so the room hasn't moved behind your back.
-  await goHome(id === 'calendar' ? view.now.yaw + 0.5 : HOME_YAW);
+  await goHome(id === ANSWER[here.id] ? view.now.yaw + 0.5 : homeYaw());
   if (over && mode === 'room') {
     mode = 'end';
     syncAsk();
-    await ui.card(END);
-    location.reload();
+    await evening();
   }
 }
+/** What tells you the answer in each room. It's always on the side you can't see when you come in. */
+const ANSWER = { kitchen: 'calendar', verandah: 'letter' };
 
-const valUp = () => phase === 'calling' || phase === 'find' || phase === 'tell' || mode === 'talk';
-async function talkToVal() {
-  if (mode === 'talk' || !valUp()) return;
-  const again = phase !== 'calling';
-  const knows = looked.has('calendar');
+/** Is there somebody waiting to talk to you? */
+const personUp = () => mode === 'talk' || ['calling', 'find', 'tell', 'tea'].includes(phase);
+/** Look somebody in the eye. The camera drops to them, and your back is to the rest of the room. */
+async function faceThem() {
   mode = 'talk';
   bubble.hidden = true;
   $('toast').hidden = true;
   ui.clearCaptions();
   syncAsk();
   view.limits = { yaw0: -Infinity, yaw1: Infinity, pitch0: -1, pitch1: 1.5, dist0: 0.1, dist1: 60 };
-  await view.go(valOrbit(), secs(1.5));
-  const [pick] = await ui.talk(valAsks(knows, again));
+  await view.go(talkOrbit(), secs(1.5));
+}
+
+async function talkTo() {
+  if (mode === 'talk' || !personUp()) return;
+  if (phase === 'tea') return dinner();
+  const again = phase !== 'calling';
+  const knows = looked.has(ANSWER[here.id]);
+  await faceThem();
+  const [pick] = await ui.talk(here === KITCHEN ? valAsks(knows, again) : dadAsks(knows, again));
   if (!knows && pick === HANG_ON) {
     mode = 'room';
     setPhase('find');
   } else {
     answer = pick;
-    // Your back's to the room. This is when the house moves.
-    room!.bag.visible = true;
-    (room!.pics.get('photo')!.material as THREE.MeshBasicMaterial).map = prints.photo_left;
-    await ui.talk(VAL_BYE);
+    change(); // your back's to the room: this is when the house moves
+    if (here === KITCHEN) await ui.talk(VAL_BYE);
+    else {
+      dadLooksAway = true;
+      await ui.talk(DAD_AFTER);
+    }
     mode = 'room';
     setPhase('spot');
   }
   canvas.focus({ preventScroll: true });
-  await goHome(HOME_YAW, 1.5);
+  await goHome(homeYaw(), 1.5);
+}
+function change() {
+  changed = true;
+  room!.part('PROP_bag').visible = true;
+  if (here === KITCHEN) (room!.pics.get('photo')!.material as THREE.MeshBasicMaterial).map = prints.photo_left;
+  else room!.part('PROP_gate').rotation.y = rad(78);
+}
+
+// ------------------------------------------------------------------ evening
+async function evening() {
+  // It has been loading since the kitchen was ready, so there's usually nothing to wait for. If it failed, try again here.
+  knock();
+  for (let panel = EVENING; ; panel = { ...EVENING, button: UI.roomFailed }) {
+    const next = loadPlace(VERANDAH);
+    const read = ui.card(panel);
+    const go = $<HTMLButtonElement>('card-go');
+    if (!loaded.has('verandah')) {
+      go.disabled = true;
+      go.textContent = SHARED.loading;
+    }
+    const r = await next.catch(() => null);
+    go.disabled = false;
+    go.textContent = r ? EVENING.button! : UI.roomFailed;
+    go.focus();
+    await read;
+    if (!r) continue;
+    enter(VERANDAH, r);
+    mode = 'room';
+    startEvening();
+    canvas.focus({ preventScroll: true });
+    view.now = { ...home(homeYaw() - 1.0), pitch: rad(24) };
+    return void goHome(homeYaw(), 2.4);
+  }
+}
+/** Dad's already on the step, and he'd like you to come over. */
+function startEvening() {
+  setPhase('calling');
+  calls = 0;
+  nextCall = 4;
+  outdoors();
+}
+async function dinner() {
+  dadLooksAway = false;
+  await faceThem();
+  await ui.talk(DAD_GATE);
+  mode = 'end';
+  setPhase('end');
+  await ui.card(DINNER);
+  await ui.card(END);
+  location.assign(`${location.pathname}?dollhouse`);
 }
 
 /** Time only counts while you're free to look around. */
@@ -325,15 +393,17 @@ function storyTick(dt: number) {
   if (mode !== 'room') return;
   clock += dt;
   phaseTime += dt;
-  if (phase === 'start' && !view.moving && (clock > 13 || (looked.size >= 2 && clock > 5))) {
+  if (here === KITCHEN && phase === 'start' && !view.moving && (clock > 13 || (looked.size >= 2 && clock > 5))) {
     setPhase('calling');
     nextCall = 0;
   }
   if (phase === 'calling' && phaseTime >= nextCall) {
-    ui.caption(VAL.calls[Math.min(calls++, VAL.calls.length - 1)], 5000);
+    const c = here.person.calls;
+    ui.caption(c[Math.min(calls++, c.length - 1)], 5000);
     nextCall = phaseTime + 11;
   }
-  const hints = phase === 'find' || phase === 'spot' || phase === 'bag' ? HINTS[phase] : [];
+  const all: Partial<Record<Phase, readonly (readonly [number, string])[]>> = here === KITCHEN ? HINTS : V_HINTS;
+  const hints = all[phase] ?? [];
   const h = hints[hintsShown];
   if (h && phaseTime > h[0]) {
     hintsShown++;
@@ -355,18 +425,18 @@ function pick(x: number, y: number): string | null {
   let near: string | null = null;
   let nearD = touch ? 30 : 14;
   for (const h of room.hits.values()) {
-    if (room.isDown(h.wall) || !present(h.id)) continue;
+    if (outOfReach(h) || !present(h.id)) continue;
     if (caster.ray.intersectBox(h.box, at)) {
       const d = at.distanceTo(caster.ray.origin);
       if (d < bestD) { bestD = d; best = h.id; }
     }
-    if (CLOSE[h.id] || h.id === 'val') {
+    if (here.close[h.id] || h.id === here.person.id) {
       const p = screenPos(h.id);
       const d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
       if (d < nearD) { nearD = d; near = h.id; }
     }
   }
-  if (!best || !near || CLOSE[best] || best === 'val') return best ?? near;
+  if (!best || !near || here.close[best] || best === here.person.id) return best ?? near;
   // Touching the kettle means the kettle, even with the mug a fingertip away; whichever is closer to the finger wins.
   const p = screenPos(best);
   return p && Math.hypot(p.x - x, p.y - y) < nearD ? best : near;
@@ -449,7 +519,7 @@ function tap(x: number, y: number) {
   const id = pick(x, y);
   ripple(x, y);
   if (mode === 'close') {
-    if (id && CLOSE[id] && id !== closeId) use(id);
+    if (id && here.close[id] && id !== closeId) use(id);
     else if (id !== closeId) void stepBack();
     return;
   }
@@ -509,11 +579,13 @@ begin.addEventListener('click', () => {
   mode = 'room';
   canvas.focus({ preventScroll: true });
   ui.toast(touch ? UI.howTouch : UI.howMouse, 8000);
-  void goHome(HOME_YAW, 2.4); // the room turns as you come in: it's a thing you can turn
+  if (here === VERANDAH) startEvening();
+  void goHome(homeYaw(), 2.4); // the room turns as you come in: it's a thing you can turn
 });
 
 // ------------------------------------------------------------------ every frame
 let valDrop = 0.5; // how far she's stooped, in metres
+let dadLooksAway = false;
 let time = 0;
 function tick(dt: number) {
   time += dt;
@@ -522,15 +594,33 @@ function tick(dt: number) {
   storyTick(dt);
   const still = settings.reducedMotion;
   room.updateWalls(view.camera.position, dt, still);
-  const goal = valUp() ? 0 : 0.46;
+  if (here === KITCHEN) moveVal(dt, still);
+  else moveDad(dt, still);
+  placeThings();
+}
+function moveVal(dt: number, still: boolean) {
+  const goal = personUp() ? 0 : 0.46;
+  const val = room!.part('ACTOR_val');
   valDrop = still ? goal : valDrop + (goal - valDrop) * (1 - Math.exp(-5 * dt));
   const stooped = valDrop / 0.46;
-  room.val.position.set(still ? 0 : 0.16 * stooped * Math.sin(time * 0.7), -valDrop + (still ? 0 : 0.008 * Math.sin(time * 2.1)), 0);
-  room.val.rotation.y = still ? 0 : 0.035 * Math.sin(time * 0.9);
+  val.position.set(still ? 0 : 0.16 * stooped * Math.sin(time * 0.7), -valDrop + (still ? 0 : 0.008 * Math.sin(time * 2.1)), 0);
+  val.rotation.y = still ? 0 : 0.035 * Math.sin(time * 0.9);
   const waving = phase === 'calling' && mode === 'room';
   const wave = still ? 0 : waving ? 0.3 * Math.sin(time * 7) : 0.04 * Math.sin(time * 1.3);
-  room.arm.rotation.z = wave + stooped * 0.9;
-  placeThings();
+  room!.part('ARM_val').rotation.z = wave + stooped * 0.9;
+}
+/** Dad watches the sky, and turns to you when he wants you, or when you're talking. */
+function moveDad(dt: number, still: boolean) {
+  const head = room!.part('HEAD_dad');
+  const you = Math.atan2(Math.sin(view.now.yaw), Math.cos(view.now.yaw));
+  const atYou = !dadLooksAway && (mode === 'talk' || phase === 'calling') && Math.abs(you) < 1.7;
+  const turn = atYou ? THREE.MathUtils.clamp(you, -0.95, 0.95) : -0.62;
+  const tip = atYou ? 0 : -0.16;
+  const k = still ? 1 : 1 - Math.exp(-3 * dt);
+  head.rotation.order = 'YXZ';
+  head.rotation.y += (turn - head.rotation.y) * k;
+  head.rotation.x += (tip - head.rotation.x) * k;
+  head.rotation.z = still ? 0 : 0.02 * Math.sin(time * 0.8);
 }
 let last = performance.now();
 function frame(now: number) {
@@ -540,40 +630,68 @@ function frame(now: number) {
   renderer.render(scene, view.camera);
 }
 
-async function boot() {
-  const tex = new THREE.TextureLoader();
-  const load = (name: string, file: string) => tex.loadAsync(`${BASE}img/${file}.webp`).then((t) => {
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    t.flipY = false; // glTF UV convention
-    prints[name] = t;
-  });
-  try {
+// ------------------------------------------------------------------ loading rooms, and moving into one
+const loading = new Map<Place['id'], Promise<DollRoom>>();
+const loaded = new Set<Place['id']>();
+const textures = new THREE.TextureLoader();
+/** Fetch a room and everything printed in it. Asking twice gives the same one; after a failure, asking again tries again. */
+function loadPlace(p: Place): Promise<DollRoom> {
+  const old = loading.get(p.id);
+  if (old) return old;
+  const job = (async () => {
     const [r] = await Promise.all([
-      DollRoom.load(`${BASE}models/doll_kitchen.glb`),
-      ...['calendar', 'list', 'card', 'mug'].map((n) => load(n, `doll_${n}`)),
-      load('photo', 'doll_photo_stayed'), load('photo_left', 'doll_photo_left'),
+      DollRoom.load(`${BASE}models/${p.file}.glb`, p.planes, p.glint),
+      ...p.prints.map(async ([name, file]) => {
+        const t = await textures.loadAsync(`${BASE}img/${file}.webp`);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        t.flipY = false; // glTF UV convention
+        prints[name] = t;
+      }),
     ]);
     for (const [id, m] of r.pics) {
-      const p = print(prints[id]);
-      if (id === 'photo') p.color.setScalar(1.3); // it's printed darker than the paper round it
-      m.material = p;
+      const ink = print(prints[id]);
+      if (id === 'photo') ink.color.setScalar(1.3); // it's printed darker than the paper round it
+      m.material = ink;
     }
-    const under = shadow(7.6, 10.6, 0.5, 14);
-    under.position.set(0, -0.36, -1.7);
-    under.renderOrder = -1;
     const b = shadow(0.72, 1.05, 0.62, 12);
-    b.rotation.y = rad(-62);
-    b.position.set(-1.62, 0.017, 0.88);
-    r.bag.add(b);
-    r.bag.visible = false;
-    room = r;
-    scene.add(under, r.root);
-    buildThings();
-    resize();
+    b.rotation.y = rad(p.bag.turn);
+    b.position.set(p.bag.x, 0.017, p.bag.z);
+    const bag = r.part('PROP_bag');
+    bag.add(b);
+    bag.visible = false;
+    const under = shadow(p.shadow.w, p.shadow.d, 0.5, 14);
+    under.position.set(0, -0.36, p.shadow.z);
+    under.renderOrder = -1;
+    r.root.add(under);
+    return r;
+  })();
+  loading.set(p.id, job);
+  job.then(() => loaded.add(p.id), () => loading.delete(p.id));
+  return job;
+}
+function enter(p: Place, r: DollRoom) {
+  if (room) {
+    scene.remove(room.root);
+    room.dispose();
+  }
+  here = p;
+  room = r;
+  changed = false;
+  sky(p.sky);
+  scene.add(r.root);
+  buildThings();
+  resize();
+}
+
+async function boot() {
+  try {
+    enter(here, await loadPlace(here));
     begin.disabled = false;
     begin.textContent = OPENING.begin;
     document.body.dataset.ready = '1';
+    // The verandah comes down behind the kitchen, so it isn't part of the first load. If it fails, evening() tries again.
+    loadPlace(VERANDAH).catch(() => {});
   } catch (err) {
     console.error(err);
     begin.textContent = UI.loadFailed;
@@ -587,7 +705,9 @@ window.__doll = {
   get phase() { return phase; },
   get close() { return closeId; },
   get answer() { return answer; },
-  get bag() { return room?.bag.visible ?? false; },
+  get place() { return here.id; },
+  get changed() { return changed; },
+  get nextRoom() { return loaded.has('verandah'); },
   get moving() { return view.moving; },
   get view() { return { ...view.now }; },
   screenPos,

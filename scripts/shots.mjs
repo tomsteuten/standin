@@ -1,10 +1,11 @@
 // Scripted playthrough screenshots at desktop 1280 and phone 390 (CLAUDE.md: look at these before merging).
-// Usage: npm run build && npm run shots [-- --scale 2]   -> shots/*.png
+// Usage: npm run build && npm run shots [-- --scale 2] [-- --only doll]   -> shots/*.png
 import { dollShots } from './shots-doll.mjs';
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
 
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
 const scale = Number(process.argv[process.argv.indexOf('--scale') + 1]) || 1;
 mkdirSync('shots', { recursive: true });
 const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
@@ -19,7 +20,7 @@ const runs = [
 ];
 const S = (page) => (fn, arg) => page.evaluate(fn, arg);
 try {
-  for (const [name, opts] of runs) {
+  for (const [name, opts] of only === 'doll' ? [] : runs) {
     const ctx = await browser.newContext(opts);
     const page = await ctx.newPage();
     const ev = S(page);
