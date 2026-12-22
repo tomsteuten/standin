@@ -1,5 +1,6 @@
 // Scripted playthrough screenshots at desktop 1280 and phone 390 (CLAUDE.md: look at these before merging).
 // Usage: npm run build && npm run shots [-- --scale 2]   -> shots/*.png
+import { dollShots } from './shots-doll.mjs';
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
