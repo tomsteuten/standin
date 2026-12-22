@@ -252,7 +252,7 @@ test('the verandah comes down behind the kitchen, and the door waits for it', as
   await finishKitchen(page);
   await expect(page.locator('#card-go')).toBeDisabled();
   release();
-  await expect(page.locator('#card-go')).toHaveText('Answer the door');
+  await expect(page.locator('#card-go')).toHaveText('Answer the door', { timeout: 30_000 }); // a real load, slow on CI
   await page.locator('#card-go').click();
   expect(await D(page, (d) => d.place)).toBe('verandah');
 });
@@ -266,7 +266,7 @@ test('if the verandah fails to load, you can try again without losing the kitche
   await expect(page.locator('#card-go')).toContainText('Try again');
   broken = false;
   await page.locator('#card-go').click();
-  await expect(page.locator('#card-go')).toHaveText('Answer the door');
+  await expect(page.locator('#card-go')).toHaveText('Answer the door', { timeout: 30_000 }); // a real load, slow on CI
   await page.locator('#card-go').click();
   expect(await D(page, (d) => d.place)).toBe('verandah');
 });

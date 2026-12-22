@@ -714,7 +714,7 @@ window.__doll = {
   pick,
   isDown: (s: 'n' | 's' | 'e' | 'w' | 'y') => room?.isDown(s) ?? false,
   /** Turn the room to this yaw at once. */
-  face(yaw: number) { view.now.yaw = yaw; view.place(); tick(0.5); },
+  face(yaw: number) { view.hold(); view.now.yaw = yaw; view.place(); tick(0.5); },
   /** Run forward in fixed steps, without waiting for frames. */
   step(seconds: number) { for (let t = 0; t < seconds; t += 0.05) tick(0.05); },
 };
