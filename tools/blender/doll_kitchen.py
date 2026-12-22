@@ -81,7 +81,8 @@ M = {
     "dress": F("dress", "#f3e4d2", 0.9),
     "straw": lib.brick_mat("straw", "#efd48c", "#e8ca7c", "#cfae62", 0.03, 0.012, 0.002, 0.5, 0.9, axes="XZ"),
     "band": F("band", "#2f8f8a", 0.7),
-    "glove": F("glove", "#e08a4e", 0.9),
+    "glove": F("glove", "#3f9a90", 0.9),
+    "cuff": F("cuff", "#f0e2c0", 0.9),
     "eye": F("eye", "#2f2622", 0.3),
 }
 
@@ -730,9 +731,12 @@ tu([(VX + 0.165, VY - 0.01, 1.13), (VX + 0.265, VY - 0.07, 0.98), (VX + 0.24, VY
 bl(VX + 0.222, FY + 0.005, 1.178, 0.05, M["glove"], g="val", scale=(0.9, 1.2, 0.7), seg=16, **V)
 SH = (VX - 0.165, VY - 0.01, 1.13)
 tu([SH, (VX - 0.3, VY - 0.05, 1.06), (VX - 0.37, VY - 0.09, 1.22), (VX - 0.375, VY - 0.1, 1.36)], 0.045, M["cardi"], g="arm", sides=4, res=8, **V)
+# gardening gloves, with a cuff over the sleeve
+tu([(VX - 0.3752, VY - 0.1, 1.335), (VX - 0.3755, VY - 0.1, 1.392)], 0.049, M["cuff"], g="arm", sides=4, res=1, **V)
+tu([(VX - 0.3755, VY - 0.1, 1.38), (VX - 0.376, VY - 0.1, 1.41)], 0.036, M["glove"], g="arm", sides=4, res=1, **V)
 bl(VX - 0.376, VY - 0.1, 1.42, 0.05, M["glove"], g="arm", scale=(0.85, 0.5, 1.0), seg=16, **V)
 for k in range(4):
-    tu([(VX - 0.405 + k * 0.02, VY - 0.1, 1.445), (VX - 0.414 + k * 0.026, VY - 0.1, 1.505 - abs(k - 1.4) * 0.008)], 0.0125, M["glove"], g="arm", sides=2, res=1, **V)
+    tu([(VX - 0.405 + k * 0.02, VY - 0.1, 1.445), (VX - 0.414 + k * 0.026, VY - 0.1, 1.505 - abs(k - 1.4) * 0.008)], 0.0145, M["glove"], g="arm", sides=2, res=1, **V)
 tu([(VX - 0.34, VY - 0.1, 1.415), (VX - 0.31, VY - 0.105, 1.44)], 0.013, M["glove"], g="arm", sides=2, res=1, **V)
 
 # ================================================================== the red bag, by the hall door
