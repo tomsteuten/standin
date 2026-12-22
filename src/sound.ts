@@ -111,3 +111,22 @@ export function knock(): void {
     o.stop(t + 0.16);
   }
 }
+
+/** A small wooden tick (a tap), or two soft rising notes (something noticed). Neither carries meaning on its own. */
+export function tick(found = false): void {
+  if (!ctx || !master) return;
+  for (const [i, f] of (found ? [523, 784] : [330]).entries()) {
+    const t = ctx.currentTime + i * 0.11;
+    const o = ctx.createOscillator();
+    o.type = found ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(f, t);
+    if (!found) o.frequency.exponentialRampToValueAtTime(180, t + 0.05);
+    const g = ctx.createGain();
+    const len = found ? 0.5 : 0.07;
+    g.gain.setValueAtTime(found ? 0.1 : 0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + len);
+  }
+}

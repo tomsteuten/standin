@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import './style.css';
 import { CANVAS_LABEL, CARDS, FINDS, GO_TO, GOAL, HINTS, OPENING, PLACES, UI } from './content';
 import { Glints } from './glints';
 import { Nav, type Area } from './nav';

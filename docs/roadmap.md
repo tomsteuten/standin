@@ -4,6 +4,8 @@ One phase per session. Each line is the prompt to start it. Every phase ends mer
 
 This is a plan, not a contract. Playtests outrank it: if one shows a better order or a better fix, change the plan, update this file, and say why in the report. `docs/next.md` holds the detailed handover for the next phase.
 
+**Paused at v0.6 for a decision.** The owner still found moving confusing and dull on v0.5, so phase 4 onwards waits for a verdict on the dollhouse kitchen (`?dollhouse`; see `docs/design.md`). If it's fun: rebuild the house as dollhouse rooms, starting with the verandah at dusk with Dad, then retire first person. If it isn't: stop.
+
 | Phase | Prompt | Scope |
 | --- | --- | --- |
 | 1 ✅ | *Set up tooling and build the kitchen slice.* | Blender → GLB pipeline, the baked kitchen, the photo that changes while unseen, desktop and phone controls, tests, Pages deploy. |

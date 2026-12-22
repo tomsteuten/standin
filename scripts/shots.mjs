@@ -120,15 +120,18 @@ try {
     await ctx.close();
     console.log(`shots: ${name} done`);
   }
+  const doll = [['doll-desktop', runs[0][1]], ['doll-phone', runs[1][1]]];
+  await Promise.all(doll.map(([name, opts]) => dollShots(browser, URL, name, opts)));
+  console.log('shots: dollhouse done');
   // One contact sheet per viewport, so a quick check is one image (open full-size shots only where needed).
   const sharp = (await import('sharp')).default;
-  for (const [name] of runs) {
+  for (const [name] of [...runs, ...doll]) {
     const re = new RegExp(`^${name}-(\\d+)-.*\\.png$`);
     const files = readdirSync('shots').filter((f) => re.test(f)).sort((a, b) => Number(a.match(re)[1]) - Number(b.match(re)[1]));
     if (!files.length) continue;
-    const w = name === 'phone' ? 156 : 320;
+    const w = name.endsWith('phone') ? 156 : 320;
     const metas = await Promise.all(files.map((f) => sharp(`shots/${f}`).resize({ width: w }).png().toBuffer({ resolveWithObject: true })));
-    const cols = name === 'phone' ? 8 : 5;
+    const cols = name.endsWith('phone') ? 8 : 5;
     const h = Math.max(...metas.map((m) => m.info.height));
     const sheet = sharp({ create: { width: cols * w, height: Math.ceil(files.length / cols) * h, channels: 3, background: '#222' } });
     await sheet.composite(metas.map((m, i) => ({ input: m.data, left: (i % cols) * w, top: Math.floor(i / cols) * h }))).png().toFile(`shots/sheet-${name}.png`);
